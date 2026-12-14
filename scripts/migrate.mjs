@@ -12,12 +12,25 @@ async function sql(query) {
 }
 const dir = path.resolve('supabase/migrations');
 const files = fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
-let done = new Set();
-try { done = new Set((await sql('select name from public.eb_migrations')).map(r => r.name)); } catch { console.log('eb_migrations not found: fresh database, applying everything'); }
+// The historical migration that introduces the log runs tenth. Bootstrap it
+// before recording migration one, and never mistake an API error for a fresh DB.
+const [state] = await sql("select to_regclass('public.eb_migrations') is not null as ready");
+if (typeof state?.ready !== 'boolean') throw new Error('Could not verify migration history');
+if (!state.ready && !dry) {
+  await sql(`begin;
+    create table if not exists public.eb_migrations (name text primary key, applied_at timestamptz not null default now());
+    alter table public.eb_migrations enable row level security;
+    revoke all on public.eb_migrations from anon, authenticated;
+    commit;`);
+}
+const done = new Set(state.ready ? (await sql('select name from public.eb_migrations')).map(r => r.name) : []);
 const todo = files.filter(f => !done.has(f));
 console.log(`${files.length} migrations, ${todo.length} to apply${dry ? ' (dry run)' : ''}`);
 for (const f of todo) {
   console.log('→', f); if (dry) continue;
-  await sql(fs.readFileSync(path.join(dir, f), 'utf8'));
-  await sql(`insert into public.eb_migrations (name) values ('${f.replace(/'/g, "''")}') on conflict do nothing`);
+  const body = fs.readFileSync(path.join(dir, f), 'utf8');
+  await sql(`begin;
+${body}
+insert into public.eb_migrations (name) values ('${f.replace(/'/g, "''")}') on conflict do nothing;
+commit;`);
 }
