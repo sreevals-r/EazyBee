@@ -1,0 +1,67 @@
+name: EazyBee sandbox checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/student-sync-and-fork-setup]
+    paths: ['.github/workflows/sandbox-check.yml']
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    if: github.repository == 'sreevals-r/EazyBee'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Check Supabase, mentor, speech and textbook lookup
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          : "${SUPABASE_URL:?Missing sandbox URL}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Missing sandbox publishable key}"
+          : "${SUPABASE_SECRET_KEY:?Missing sandbox secret}"
+          npm run test:cloud
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Build development APK
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          python3 -m pip install pillow
+          npm ci
+          npm ci --prefix android-app
+          npm run apk:dev
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify dist/EazyBee-dev.apk
+          unzip -tq dist/EazyBee-dev.apk
+          unzip -p dist/EazyBee-dev.apk assets/public/data/content.json | node -e "if(JSON.parse(require('fs').readFileSync(0)).chapters.length !== 12) process.exit(1)"
+      - name: Install and launch on Android
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;google_apis;x86_64"
+          "$sdk/sdkmanager" emulator "$image"
+          echo no | "$sdk/avdmanager" create avd -n bee -k "$image"
+          sudo setfacl -m u:"$(whoami)":rw /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd bee -no-window -no-audio -no-snapshot -gpu swiftshader_indirect &
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 5; done'
+          adb install dist/EazyBee-dev.apk
+          adb shell am start -W -n in.eazybee.app.dev/in.eazybee.app.MainActivity
+          sleep 8
+          adb shell pidof in.eazybee.app.dev
+          adb shell uiautomator dump /sdcard/bee.xml
+          adb shell cat /sdcard/bee.xml | grep -q 'student'

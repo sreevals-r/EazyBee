@@ -1,3 +1,4 @@
+import { readMentorStream } from './mentor-stream.js';
 // Cloud layer: Supabase auth, cached state, offline outbox, realtime, content updates and the AI edge function.
 // Only the publishable key is shipped; every privileged action runs in database functions or the edge function.
 import { createClient } from './vendor/supabase.js';
@@ -214,18 +215,7 @@ export async function mentorChat(body, { onMeta, onDelta, signal } = {}) {
   const t = await token(); if (!t) throw new Error('Please sign in again.');
   const r = await fetch(`${FN}/chat`, { method: 'POST', signal, headers: { Authorization: `Bearer ${t}`, apikey: CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `Mentor error ${r.status}`); }
-  const dec = new TextDecoder(), rd = r.body.getReader(); let buf = '', full = '';
-  for (;;) {
-    const { value, done } = await rd.read(); if (done) break;
-    buf += dec.decode(value, { stream: true }); let i;
-    while ((i = buf.indexOf('\n\n')) >= 0) {
-      const blk = buf.slice(0, i); buf = buf.slice(i + 2);
-      const ev = blk.match(/^event: (\w+)/m)?.[1], d = blk.match(/^data: (.*)$/m)?.[1]; if (!ev || !d) continue;
-      const j = JSON.parse(d);
-      if (ev === 'meta') onMeta?.(j); else if (ev === 'delta') { full += j.t; onDelta?.(j.t, full); } else if (ev === 'error') throw new Error(j.error); else if (ev === 'done') full = j.text || full;
-    }
-  }
-  return full;
+  return readMentorStream(r.body, { onMeta, onDelta });
 }
 export const ttsPublicUrl = (lang, key) => `${CONFIG.supabaseUrl}/storage/v1/object/public/tts/${lang}/${key}.mp3`;
 export async function ttsFetch(text, lang, pace) { return (await call('tts', { text, lang, pace })).blob(); }

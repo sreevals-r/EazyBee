@@ -24,16 +24,15 @@ async def main():
             await pg.wait_for_function(f"document.querySelector('.results') || window.__eb.q.id !== '{qid}'", timeout=20000)
         await pg.wait_for_selector('.results .res-row', timeout=20000)
         offline_note = await pg.evaluate("document.querySelector('.results').textContent.includes('Saved on this phone')")
-        queued = await pg.evaluate("JSON.parse(localStorage.getItem('eb.outbox')).length")
+        queued = await pg.evaluate("import('./cloud.js').then(C => C.pending())")
         await ctx.set_offline(False)
         await pg.evaluate("window.dispatchEvent(new Event('online'))")
         for _ in range(30):
-            if await pg.evaluate("JSON.parse(localStorage.getItem('eb.outbox')).length === 0"): break
+            if await pg.evaluate("import('./cloud.js').then(C => C.pending() === 0)"): break
             await pg.wait_for_timeout(500)
         await pg.wait_for_timeout(1000)
-        left = await pg.evaluate("JSON.parse(localStorage.getItem('eb.outbox')).length")
+        left = await pg.evaluate("import('./cloud.js').then(C => C.pending())")
         srv = await pg.evaluate("import('./cloud.js').then(async C => { const a = await C.sb.from('attempts').select('id,item_id'); const s = await C.sb.from('sessions').select('kind,finished_at'); return { attempts: a.data.length, finished: s.data.filter(x => x.finished_at).length }; })")
-        # replay the same outbox again (simulated duplicate delivery) and confirm nothing doubles
         r = {'answered_offline': n, 'offline_note': offline_note, 'queued_while_offline': queued, 'left_after_reconnect': left, 'server': srv}
         print(json.dumps(r))
         ok = n >= 3 and offline_note and queued >= n and left == 0 and srv['attempts'] == n and srv['finished'] == 1
@@ -43,4 +42,5 @@ async def main():
         import subprocess, os
         if os.environ.get('SUPABASE_SECRET_KEY'):
             subprocess.run(['node', '--input-type=module', '-e', f"import {{ createClient }} from '@supabase/supabase-js'; await createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {{ auth: {{ persistSession: false }} }}).auth.admin.deleteUser('{uid}');"])
+        if not ok: raise AssertionError("Offline reconciliation failed")
 asyncio.run(main())

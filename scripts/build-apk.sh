@@ -19,8 +19,21 @@ printf "export const CONFIG = { supabaseUrl: '%s', supabaseKey: '%s', versionCod
 npx esbuild "$WWW/app.js" --bundle --format=esm --minify --target=es2020 --outfile="$WWW/app.js" --allow-overwrite --log-level=warning
 # lesson narration: mono 48 kbps copies of the pre-made clips (same file names = same cache keys)
 mkdir -p "$ROOT/cache/tts2-small/en-IN" "$WWW/audio/en-IN"
-for f in "$ROOT"/cache/tts2/en-IN/*.mp3; do s="$ROOT/cache/tts2-small/en-IN/$(basename "$f")"; [ -f "$s" ] || ffmpeg -loglevel error -y -i "$f" -ac 1 -b:a 48k "$s"; done
-cp "$ROOT"/cache/tts2-small/en-IN/*.mp3 "$WWW/audio/en-IN/"
+shopt -s nullglob
+clips=("$ROOT"/cache/tts2/en-IN/*.mp3)
+shopt -u nullglob
+if (( ${#clips[@]} == 0 )) && [ "$MODE" = release ]; then
+  echo "Missing narration clips. Run node scripts/fetch-audio.mjs before a release." >&2
+  exit 1
+fi
+for f in "${clips[@]}"; do
+  s="$ROOT/cache/tts2-small/en-IN/$(basename "$f")"
+  if [ ! -s "$s" ] || [ "$f" -nt "$s" ]; then
+    ffmpeg -loglevel error -y -i "$f" -ac 1 -b:a 48k "$s.tmp.mp3"
+    mv "$s.tmp.mp3" "$s"
+  fi
+  cp "$s" "$WWW/audio/en-IN/"
+done
 node -e "const fs=require('fs');fs.writeFileSync('$WWW/audio/index.json',JSON.stringify(fs.readdirSync('$WWW/audio/en-IN').map(f=>'en-IN/'+f.slice(0,-4))))"
 cd "$APP"
 [ -d node_modules/@capacitor/app ] || npm install --no-audit --no-fund
@@ -41,7 +54,11 @@ open(p,'w').write(s)
 PY
 cd android
 TASK=$([ "$MODE" = release ] && echo assembleRelease || echo assembleDebug)
-for a in 1 2 3; do ./gradlew --no-daemon -q -PebVersionCode=$VC -PebVersionName=$VN $TASK && break || { echo "retry $a"; sleep 20; }; done
+for a in 1 2 3; do
+  if ./gradlew --no-daemon -q -PebVersionCode="$VC" -PebVersionName="$VN" "$TASK"; then break; fi
+  if [ "$a" = 3 ]; then echo "Gradle failed, stopping before packaging." >&2; exit 1; fi
+  echo "retry $a"; sleep 20
+done
 OUT="$ROOT/dist/EazyBee-$([ "$MODE" = release ] && echo "$VN" || echo dev).apk"; mkdir -p "$ROOT/dist"
 if [ "$MODE" != release ]; then cp app/build/outputs/apk/debug/app-debug.apk "$OUT"; ls -la "$OUT"; echo "Dev build: install it next to the real app (EazyBee Dev)."; exit 0; fi
 ls -la app/build/outputs/apk/release/
