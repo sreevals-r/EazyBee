@@ -1,13 +1,14 @@
 """Round-trip the real offline queue across two disposable student accounts."""
 import asyncio
 import secrets
+import shutil
 from playwright.async_api import async_playwright
 
 
 async def main():
     url = 'http://localhost:8765/'
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch()
+        browser = await pw.chromium.launch(executable_path=shutil.which('google-chrome'))
         context = await browser.new_context(viewport={'width': 390, 'height': 844})
         page = await context.new_page()
         accounts = []

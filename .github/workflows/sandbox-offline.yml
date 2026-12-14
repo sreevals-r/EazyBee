@@ -19,8 +19,8 @@ jobs:
         with: { node-version: 22 }
       - run: |
           python3 -m pip install playwright
-          python3 -m playwright install --with-deps --only-shell chromium
-      - name: Check sign-out and account switching in Chromium
+          google-chrome --version
+      - name: Check sign-out and account switching in Chrome
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
