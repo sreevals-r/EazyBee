@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   sandbox:
-    if: github.repository == 'sreevals-r/EazyBee'
+    if: github.repository == 'sreevals-r/EazyBee' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: sandbox
     timeout-minutes: 15
@@ -29,6 +29,7 @@ jobs:
           : "${SUPABASE_SECRET_KEY:?Missing sandbox secret}"
           npm run test:cloud
   android:
+    environment: sandbox
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -40,14 +41,26 @@ jobs:
         with: { distribution: temurin, java-version: '21' }
       - name: Build development APK
         env:
-          SUPABASE_URL: https://offline-test.supabase.co
-          SUPABASE_PUBLISHABLE_KEY: sb_publishable_offline_test
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           python3 -m pip install pillow
           npm ci
           npm ci --prefix android-app
+          [[ "$REF" =~ ^[a-z0-9]{20}$ && "$SUPABASE_URL" == "https://$REF.supabase.co" ]]
+          [[ "$SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[a-zA-Z0-9_-]+$ ]]
           npm run apk:dev
+          python3 - <<'PYTEST'
+          import os, zipfile
+          with zipfile.ZipFile('dist/EazyBee-dev.apk') as apk:
+              code = apk.read('assets/public/app.js')
+              for key in ('SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY'):
+                  assert os.environ[key].encode() in code
+              assert b'offline-test.supabase.co' not in code
+          PYTEST
+          (cd dist && sha256sum EazyBee-dev.apk | tee EazyBee-dev.apk.sha256)
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify dist/EazyBee-dev.apk
           unzip -tq dist/EazyBee-dev.apk
           unzip -p dist/EazyBee-dev.apk assets/public/data/content.json | node -e "if(JSON.parse(require('fs').readFileSync(0)).chapters.length !== 12) process.exit(1)"
@@ -79,8 +92,6 @@ jobs:
             sleep 4
           done
           adb shell input keyevent 82
-          adb shell svc wifi disable
-          adb shell svc data disable
           adb install dist/EazyBee-dev.apk
           adb shell am start -W -n in.eazybee.app.dev/in.eazybee.app.MainActivity
           sleep 8
@@ -99,3 +110,11 @@ jobs:
           cat "$RUNNER_TEMP/labels.txt"
           adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
           exit 1
+      - name: Save the tested APK and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: EazyBee-Dev
+          if-no-files-found: error
+          path: |
+            dist/EazyBee-dev.apk
+            dist/EazyBee-dev.apk.sha256
