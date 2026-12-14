@@ -1,5 +1,6 @@
 // Bee characters from the Figma "Bee Crew" page: 12 student bees in 3 age bands + 4 mentor bees.
 // One shared face rig: 7 eye moods + 9 mouth shapes (Rhubarb visemes X, A–H) stacked on each body.
+import { bodyArt, faceArt, wingArt, layer } from './crew-art.js';
 import { RIG } from './rig.js';
 
 export const CREW = [
@@ -45,18 +46,22 @@ function rects(rows, filter) {
   });
   memo.set(key, s); return s;
 }
+const wing = layer(wingArt());
+const bodies = new Map();
+const faces = new Map();
 const MOODS = ['happy', 'wow', 'think', 'sad', 'wink', 'joy', 'blink'];
 const VIS = 'XABCDEFGH';
 
 export function beeSVG(id, { mouth = true, cls = '' } = {}) {
   id = lookId(id);
-  const wl = rects(RIG.wings[id], x => x < 18), wr = rects(RIG.wings[id], x => x >= 18);
-  const eyes = MOODS.map(m => `<g data-m="${m}"${m === 'happy' ? '' : ' style="display:none"'}>${rects(RIG.eyes[m])}</g>`).join('');
+  if (!bodies.has(id)) bodies.set(id, layer(bodyArt(id)));
+  if (!faces.size) for (const m of MOODS) faces.set(m, layer(faceArt(m)));
+  const eyes = MOODS.map(m => `<g data-m="${m}"${m === 'happy' ? '' : ' style="display:none"'}>${faces.get(m)}</g>`).join('');
   const mouths = mouth ? VIS.split('').map(v => `<g data-v="${v}"${v === 'X' ? '' : ' style="display:none"'}>${rects(RIG.mouth[v])}</g>`).join('') : rects(RIG.mouth.X);
   return `<svg class="bee ${cls}" viewBox="0 0 36 36" shape-rendering="crispEdges" aria-hidden="true">` +
     `<g class="shadow"><rect x="10" y="34" width="16" height="1" fill="rgba(43,29,14,.18)"/></g>` +
-    `<g class="fly"><g class="wing wl">${wl}</g><g class="wing wr">${wr}</g>` +
-    `<g class="bod">${rects(RIG.body[id])}<g class="eyes">${eyes}</g><g class="mouth">${mouths}</g></g></g></svg>`;
+    `<g class="fly"><g class="wing wl">${wing}</g><g class="wing wr"><g transform="translate(36 0) scale(-1 1)">${wing}</g></g>` +
+    `<g class="bod">${bodies.get(id)}<g class="paw left-paw"><path fill="#362035" d="M5 22h4v1h1v3H9v1H6v-1H5z"/><path fill="#ac5840" d="M6 23h2v1H6z"/></g><g class="paw right-paw"><path fill="#362035" d="M27 22h4v4h-1v1h-3v-1h-1v-3h1z"/><path fill="#ac5840" d="M27 23h2v1h-2z"/></g><g class="eyes">${eyes}</g><g class="mouth">${mouths}</g></g></g></svg>`;
 }
 
 export class Bee {

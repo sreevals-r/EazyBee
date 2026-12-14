@@ -1,12 +1,19 @@
 // Loading game (dino-runner style): your own Figma bee flies over cacti and collects flowers while the lesson loads.
-import { RIG } from './rig.js';
+import { bodyArt, faceArt, wingArt } from './crew-art.js';
 import { lookId } from './bee.js';
 
-const CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 function sprite(id, wingsUp) {
-  const c = document.createElement('canvas'); c.width = 36; c.height = 36; const g = c.getContext('2d');
-  const put = (rows, dy = 0) => rows.forEach((row, y) => [...row].forEach((k, x) => { if (k !== '.') { g.fillStyle = RIG.colors[CH.indexOf(k)]; g.fillRect(x, y + dy, 1, 1); } }));
-  put(RIG.wings[id], wingsUp ? -3 : 0); put(RIG.body[id]); put(RIG.eyes.happy); put(RIG.mouth.B);
+  const c = document.createElement('canvas'); c.width = c.height = 72;
+  const g = c.getContext('2d');
+  function draw(p, dy=0, flip=false) {
+    p.cells.forEach((row,y)=>row.forEach((color,x)=>{
+      if (color) { g.fillStyle=color; g.fillRect(flip?71-x:x,y+dy,1,1); }
+    }));
+  }
+  const wing=wingArt();
+  draw(wing,wingsUp?-6:0); draw(wing,wingsUp?-6:0,true);
+  draw(bodyArt(id)); draw(faceArt('happy'));
+  g.fillStyle='#362035'; g.fillRect(32,44,8,2);
   return c;
 }
 
@@ -25,7 +32,15 @@ export function runner(canvas, { onScore, onJump, onHit, bee = 'pip' } = {}) {
   canvas.addEventListener('pointerdown', jump); window.addEventListener('keydown', onKey);
 
   function drawCactus(o) { P('#3B2316', o.x - 1, GROUND - o.h - 1, 5, o.h + 1); P('#4CC26A', o.x, GROUND - o.h, 3, o.h); P('#2E7D3A', o.x + 1, GROUND - o.h + 1, 1, o.h - 1); if (o.h > 7) { P('#3B2316', o.x - 3, GROUND - o.h + 2, 3, 4); P('#4CC26A', o.x - 2, GROUND - o.h + 3, 2, 2); } }
-  function drawFlower(f) { const bob = Math.sin((dist + f.x) / 6) | 0; P('#FF7A93', f.x - 1, f.y + bob, 3, 1); P('#FF7A93', f.x, f.y - 1 + bob, 1, 3); P('#FFC83D', f.x, f.y + bob); }
+  function drawFlower(f) {
+    const y=Math.round(f.y+Math.sin((dist+f.x)/6)), x=f.x;
+    for (const [a,b] of [[0,-2],[2,0],[-2,0],[0,2]]) {
+      P('#982f4d',x+a-1,y+b-1,3,3);
+      P('#ff7399',x+a-1,y+b-1,2,2);
+      P('#ffe1bd',x+a-1,y+b-1);
+    }
+    P('#fb8a20',x-1,y-1,3,3); P('#ffec6c',x-1,y-1,2,2);
+  }
   function frame(now) {
     const dt = Math.max(0, Math.min(3, (now - last) / 16.7)); last = now;
     if (dead > 0) dead -= dt; else {

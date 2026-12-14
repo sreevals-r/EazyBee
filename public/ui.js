@@ -1,5 +1,5 @@
 // Shared UI: elements, router with Android back support, overlays, toasts, modals, avatars with costumes.
-import { px } from './pixel.js';
+import { px } from './objects.js';
 import { Bee } from './bee.js';
 import { sfx, haptic } from './fx.js';
 import { mix } from './audio.js';
@@ -50,7 +50,23 @@ export function screen(cls, { title, backTo, right } = {}) {
     const b = el('button', 'icon-btn', px('back', 26)); b.setAttribute('aria-label', 'Back'); b.dataset.sfx = 'back';
     b.onclick = () => (backTo ? go(backTo) : back());
     h.append(b, el('h1', '', esc(title || '')));
-    if (right) h.append(right); else h.append(el('span', 'tb-gap'));
+    const tip = {
+      auth: title === 'Student' ? 'Use your Student ID to sign in. Choose “I am new” to make your first bee.' : 'Use your own email to sign in, then link a student using their Student ID.',
+      onb: 'Choose a bee and follow the steps. Keep your password private.',
+      hub: 'Start with the class, then take the quiz to unlock more activities.',
+      assign: 'Read the instructions first. Ask a grown-up for help with the experiment.',
+      recall: 'Try to remember the answer before you turn the card over.',
+      report: 'Look for topics to practise together.'
+    }[cls];
+    if (right) h.append(right);
+    else if (tip) {
+      const helper = el('button', 'tb-gap guide-bee');
+      helper.setAttribute('aria-label', 'Ask Pip for help');
+      new Bee(helper, 'pip', { tap: false });
+      helper.onclick = () => modal({ title: 'Pip’s tip', bee: 'pip', html: '<p>' + tip + '</p>' })
+        .then(() => helper.focus({ preventScroll: true }));
+      h.append(helper);
+    } else h.append(el('span', 'tb-gap'));
     s.append(h);
   }
   const host = app(); host.querySelector('.scr')?.remove(); host.append(s);

@@ -88,9 +88,35 @@ test('the shipped sprite data is up to date with the drawings (run npm run art)'
   assert.deepEqual(HD_DATA, JSON.parse(JSON.stringify(encode())));
 });
 
-test('artHTML stacks animation frames and falls back to the 24×24 icon', () => {
+test('artHTML stacks animation frames and uses the new object for a lock', () => {
   assert.equal((artHTML('frog', 48).match(/<svg/g) || []).length, 2);
   assert.match(artHTML('frog', 48), /class="hd-anim hd-blink"/);
   assert.equal((artHTML('frog', 48, { animate: false }).match(/<svg/g) || []).length, 1);
-  assert.match(artHTML('lock', 24), /viewBox="0 0 24 24"/);
+  assert.match(artHTML('lock', 24), /viewBox="0 0 32 32"/);
+});
+
+test('all registered game objects render a complete 32-pixel sprite', async () => {
+  const { px } = await import('../public/objects.js');
+  const { ART_NAMES } = await import('../public/pixel.js');
+  const { SPRITES } = await import('../public/sprites2.js');
+  const names = new Set([...ART_NAMES, ...Object.keys(SPRITES)]);
+  for (const n of names) {
+    const svg = px(n, 40);
+    assert.match(svg, /viewBox="0 0 32 32"/, n);
+    assert.equal(svg.match(/<\/svg>/g)?.length, 1, n);
+    assert.doesNotMatch(svg, /undefined|NaN/, n);
+    assert.match(svg, /<path/, n);
+  }
+});
+
+test('crew retains all speech and mood layers at double resolution', async () => {
+  const { beeSVG, CREW, MENTOR_INFO } = await import('../public/bee.js');
+  const { bodyArt } = await import('../public/crew-art.js');
+  for (const id of [...CREW.map(b => b.id), ...Object.keys(MENTOR_INFO)]) {
+    const svg = beeSVG(id);
+    assert.equal(bodyArt(id).w, 72);
+    assert.equal(svg.match(/data-v=/g).length, 9);
+    assert.equal(svg.match(/data-m=/g).length, 7);
+    assert.doesNotMatch(svg, /undefined|NaN/);
+  }
 });

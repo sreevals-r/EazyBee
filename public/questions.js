@@ -1,6 +1,7 @@
 // Question and assignment renderers. Each returns { ready(), response(), local(), hint() } where response() is what the
 // server grades (eb_grade) and local() is the same grading done offline for instant feedback.
-import { px } from './pixel.js';
+import { artHTML } from './hdart.js';
+import { px } from './objects.js';
 import { sfx, haptic } from './fx.js';
 import { Scene } from './scene.js';
 
@@ -60,7 +61,7 @@ export function render(q, body, onChange) {
   body.append(el('div', 'qtype', px(ic, 20) + lab + (q.marks > 1 ? ` · ${q.marks} marks` : '')));
   const change = () => onChange?.();
   if (t === 'mcq' || t === 'pic') {
-    const box = choiceList(q.o, t === 'pic' ? o => px(o[0], 56) + `<span>${esc(o[1])}</span>` : o => esc(o), q.a, change, t === 'pic' ? 'grid3 pics' : '');
+    const box = choiceList(q.o, t === 'pic' ? o => `<span class="sample-art">${artHTML(o[0],64)}</span><span>${esc(o[1])}</span>` : o => esc(o), q.a, change, t === 'pic' ? 'grid3 pics' : '');
     body.append(el('div', 'qtext', esc(q.q)), box);
     return { ready: () => box.sel() != null, response: () => ({ choice: box.sel() }), local: () => (box.sel() === q.a ? 1 : 0), answer: () => (t === 'pic' ? q.o[q.a][1] : q.o[q.a]), hint: box.hint };
   }

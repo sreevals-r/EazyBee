@@ -3,8 +3,8 @@
 import { INK, toDataURL } from './gba.js';
 import { TILES, STONES, tilePix, stonePix } from './tiles.js';
 
-const F8 = ['.kkkkkk.', 'kwwwwwwk', 'kwppppsk', 'kwppppsk', 'kwppppsk', 'kwppppsk', 'kssssssk', '.kkkkkk.'];
-const frame = (w, p, s) => ({ rows: F8, pal: { k: INK, w, p, s }, slice: 3 });
+const F8 = ['..kkkk..', '.kwwwwk.', 'kwgpppgk', 'kwppppsk', 'kwppppsk', 'kwgpppgk', '.kssssk.', '..kkkk..'];
+const frame = (w, p, s) => ({ rows: F8, pal: { k: INK, w, p, s, g: '#c37a39' }, slice: 3 });
 export const FRAMES = {
   win: frame('#FFFFFF', '#FFFDF6', '#E6D9BC'),
   btn: frame('#FFFFFF', '#FFFDF6', '#D9C9A6'),
