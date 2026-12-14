@@ -113,7 +113,13 @@ export function clearSession() {
 }
 export async function logout() {
   clearSession();
-  await sb.auth.signOut();
+  // Global sign-out leaves the session on disk when the network fails.
+  // Keep its online behaviour, but always sign out this device on failure.
+  if (navigator.onLine !== false) {
+    const result = await sb.auth.signOut().catch(() => null);
+    if (result && !result.error) return;
+  }
+  await sb.auth.signOut({ scope: 'local' });
 }
 
 // ---------- student state (cached for offline) ----------

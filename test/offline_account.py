@@ -42,6 +42,7 @@ async def main():
             print('Three answers and one session queued offline')
             # Keep the browser offline until the app has detached the queue.
             await page.evaluate("async () => { const c=await import('./cloud.js'); await c.logout(); }")
+            assert await page.evaluate("import('./cloud.js').then(async c => !(await c.sb.auth.getSession()).data.session)")
             await context.set_offline(False)
             await page.reload()
             await page.wait_for_selector('.welcome')
