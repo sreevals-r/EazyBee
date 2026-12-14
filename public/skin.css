@@ -364,9 +364,10 @@ button.chip:active { transform: translateY(var(--apx)); filter: none; }
 .scout::after {content:''; position:absolute; left:26%; bottom:-4%; width:48%; height:9%; background:#8b473862; border-radius:50%; }
 .garden-tip { position:absolute; bottom:2%; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:min(.875rem,5vw); font-weight:900; color:#fff5cd; background:#573044; padding:3px 9px; box-shadow:3px 0 #573044,-3px 0 #573044; }
 .bud { position:absolute; width:52px; height:52px; margin:-26px; display:grid; place-items:center; }
-.bud span { width:12px; height:12px; background:#ffcc32; border:3px solid #8c462b; color:#fff9de; box-shadow:0 -10px,10px 0,-10px 0,0 10px,0 -13px #983d40,13px 0 #983d40,-13px 0 #983d40,0 13px #7e3c42,0 16px 0 -3px #39653c,-7px 13px 0 -2px #699a3f,7px 13px 0 -2px #427438; animation:petals 1.65s steps(3) infinite; }
-.bud[aria-pressed=true] span {color:#f85c80; animation:none; rotate:45deg;}
-.bloom .bud span {color:#ff9662; animation:petals .9s steps(4) infinite;}
+.bud svg { animation:petals 1.65s steps(3) infinite; filter:drop-shadow(0 3px #79372b59); }
+.bud[aria-pressed=true] svg { filter:hue-rotate(50deg) saturate(1.5); animation:none; }
+.bud[aria-pressed=true]::after {content:'';position:absolute;top:4px;right:4px;width:8px;height:8px;background:#fffbd7;box-shadow:0 0 0 3px #754020;}
+.bloom .bud svg {animation:petals .9s steps(4) infinite;}
 @keyframes petals {50% {translate:0 -4px;scale:1.12}}
 .drift {position:absolute; top:27%; width:6px; height:4px; color:#ea6c2c; background:currentColor; box-shadow:3px -3px currentColor,-2px 2px #9b4532; pointer-events:none; animation:leaf-fall 7s steps(45) infinite;}
 .drift:nth-child(odd) {color:#ffdf68;}
@@ -399,3 +400,56 @@ button:focus-visible { outline:3px solid #2d516e; outline-offset:3px; }
 .home .unit .field-note svg { width:28px; height:28px; }
 :is(.auth,.onb,.assign,.hub,.report) .topbar { border-bottom:3px solid #a45938; background:#ffe3a2; }
 .auth::after { content:''; display:block; flex:0 0 110px; margin:auto -1rem calc(-1rem - var(--sab)); background:var(--grove-edge) center bottom / 100% auto no-repeat; image-rendering:pixelated; pointer-events:none; }
+
+/* Sprite articulation. Keep motion inside the artwork and away from hit targets. */
+.relic g, .bee .paw { transform-box:fill-box; transform-origin:center; }
+.relic .gleam { animation:gem-light 3.5s steps(4) infinite; }
+.relic .needle { transform-box:view-box; animation:north 4.8s steps(16) infinite; }
+.relic .pulse { animation:gem-light 2s steps(3) infinite; }
+.relic .rise { transform-origin:bottom; animation:red-column 5s steps(10) infinite; }
+.relic .bubble { animation:fizz 2s steps(12) infinite; }
+.relic .speak { animation:talk-dots 2.2s steps(4) infinite; }
+.relic .drip { transform-origin:top; animation:honey-drop 4s steps(6) infinite; }
+@keyframes north {0%,100%{transform:rotate(24deg)} 35%{transform:rotate(-19deg)} 56%{transform:rotate(9deg)} 72%{transform:rotate(-3deg)}}
+@keyframes gem-light {0%,60%,100%{opacity:0} 72%,80%{opacity:1}}
+@keyframes red-column {0%,100%{transform:scaleY(.38)} 50%,70%{transform:scaleY(.92)}}
+@keyframes fizz {0%{translate:0 3px;opacity:0} 25%,75%{opacity:1} 100%{translate:1px -8px;opacity:0}}
+@keyframes talk-dots {50%{translate:0 -2px}}
+@keyframes honey-drop {0%,100%{transform:scaleY(.5)} 60%{transform:scaleY(1.6)}}
+.bee .wl {animation:fan-left .29s steps(4) infinite;}
+.bee .wr {animation:fan-right .29s steps(4) infinite;}
+@keyframes fan-left {50%{transform:rotate(32deg) scaleX(.78)}}
+@keyframes fan-right {50%{transform:rotate(-32deg) scaleX(.78)}}
+.bee .right-paw {transform-origin:0 0;animation:bee-wave 5.2s steps(5) infinite;}
+.bee.talk .right-paw,.pick.sel .right-paw,.bee.cheer .right-paw {animation-duration:1.4s;}
+@keyframes bee-wave {0%,60%,100%{transform:rotate(0)} 70%,90%{transform:rotate(-100deg)} 80%{transform:rotate(-64deg)}}
+.welcome .scout {width:clamp(64px,19vw,88px);}
+.welcome .scout::after {display:none}
+.welcome .btn svg {width:36px;height:36px;}
+.tab svg {width:32px;height:32px;}
+.tab.on .relic {animation:badge-in .36s steps(5);}
+@keyframes badge-in {0%{transform:translateY(4px)} 55%{transform:translateY(-4px)}}
+.me-chip,.guide-bee,.node-bee {filter:drop-shadow(0 2px #71392840);}
+.node .disc {position:relative;}
+.node.locked .disc > svg {filter:saturate(.6);}
+.node .disc .seal {position:absolute; bottom:5px;right:-2px;display:grid;place-items:center;width:34px;height:34px;border:6px solid transparent;border-image:var(--f-chip) 3 fill/6px;}
+.node .disc .seal svg {width:24px;height:24px;margin:0;}
+.node.current .disc > svg {animation:petals 2.5s steps(6) infinite;}
+.home .node-bee {width:58px;height:58px;right:-57px;top:10px;}
+.field > span {display:flex;align-items:center;gap:6px;}
+.field:focus-within .relic,.opt.sel .sample-art,.try-on:active .relic {animation:badge-in .45s steps(6);}
+.rc-art .hd-anim {width:64px;height:64px;}
+.specimen,.sample-art,.exhibit {display:block;flex:none;max-width:100%;aspect-ratio:1;margin:auto;}
+.specimen {width:96px;}
+.sample-art {width:64px;}
+.exhibit {width:min(144px,30vh);margin-bottom:16px;filter:drop-shadow(0 5px #77412926);}
+:is(.specimen,.sample-art,.exhibit)>svg {width:100%;height:100%;}
+.res-stars span:not(.on) {filter:grayscale(1);opacity:.38;}
+.res-row b .px {display:inline-block;vertical-align:middle;margin-right:4px;}
+@media (max-width:360px) {
+  .home .node-bee {width:42px;height:42px;right:-41px;}
+  .pics .opt {padding:4px;}
+}
+@media (prefers-reduced-motion:reduce) { .relic g,.bee .paw,.bee .wing {animation:none!important;} }
+html.reduced .relic g,html.reduced .bee .paw,html.reduced .bee .wing {animation:none!important;}
+.relic .blades {animation:mill-spin 5s steps(32) infinite;} @keyframes mill-spin {to{transform:rotate(360deg)}}

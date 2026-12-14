@@ -21,6 +21,8 @@ with sync_playwright() as pw:
  p.wait_for_timeout(900)
  p.screenshot(path='screens/home.png')
  p.locator('.field-note').first.click(timeout=4000)
+ p.wait_for_timeout(450)
+ p.screenshot(path='screens/note.png')
  assert p.locator('.field-note.found').count()==1
  p.locator('.modal .btn').click()
  p.locator('.node.locked').first.click(timeout=4000)
@@ -29,6 +31,8 @@ with sync_playwright() as pw:
  p.route('**/rest/v1/store_items**',lambda r:r.fulfill(json=[dict(id='neck_bow',slot='neck',name='Bow tie',price=5,kind='costume')]))
  p.evaluate("async()=>{(await import('./ui.js')).go('/store')}")
  p.locator('.try-on').click(timeout=4000)
+ p.wait_for_timeout(500)
+ p.screenshot(path='screens/costumes.png')
  assert p.locator('.fitting .cos-neck').count()==1
  p.locator('.fitting button').click()
  assert p.evaluate("async()=> (await import('./cloud.js')).S.inventory.length===0")
@@ -43,4 +47,31 @@ with sync_playwright() as pw:
  assert '1 / 3' in p.locator('.garden-tip').inner_text()
  p.locator('.welcome-btns button').last.click()
  p.wait_for_selector('.auth',timeout=3000)
+ assert not errors,errors
+ # Exercise each object and character without a live student account.
+ p.set_viewport_size({'width':720,'height':960})
+ p.emulate_media(reduced_motion='no-preference')
+ p.evaluate("""async()=>{
+   const {Bee,CREW,MENTOR_INFO}=await import('./bee.js');
+   const {px}=await import('./objects.js');
+   const {ART_NAMES}=await import('./pixel.js');
+   const {SPRITES}=await import('./sprites2.js');
+   const gallery=document.createElement('div');
+   document.body.replaceChildren(gallery);
+   gallery.style.cssText='display:grid;grid-template-columns:repeat(6,1fr);padding:8px;background:#ffefd0';
+   for(const id of [...CREW.map(b=>b.id),...Object.keys(MENTOR_INFO)]) {
+     const box=document.createElement('div');
+     box.style.cssText='width:110px;height:110px';
+     gallery.append(box);new Bee(box,id);
+   }
+   for(const n of new Set([...ART_NAMES,...Object.keys(SPRITES)])){
+     const box=document.createElement('div');
+     box.style.cssText='display:grid;justify-items:center;align-content:center;height:100px;font-weight:bold';
+     box.innerHTML=px(n,72)+'<span>'+n+'</span>';
+     gallery.append(box);
+     if(box.querySelector('svg').viewBox.baseVal.width!==32)throw Error(n);
+   }
+ }""")
+ p.wait_for_timeout(300)
+ p.screenshot(path='screens/collection.png',full_page=True)
  assert not errors,errors

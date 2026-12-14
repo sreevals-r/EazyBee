@@ -1,5 +1,5 @@
 // Shared UI: elements, router with Android back support, overlays, toasts, modals, avatars with costumes.
-import { px } from './pixel.js';
+import { px } from './objects.js';
 import { Bee } from './bee.js';
 import { sfx, haptic } from './fx.js';
 import { mix } from './audio.js';

@@ -2,7 +2,7 @@
 // anything without a detailed version falls back to the shaded 24×24 icon.
 import { HD_DATA } from './hd-data.js';
 import { toSVG } from './gba.js';
-import { px } from './pixel.js';
+import { px as detailed } from './objects.js';
 
 export const hasHD = n => !!HD_DATA[n];
 const svgs = new Map();
@@ -19,7 +19,8 @@ export function hdSVG(n, size = 48, frame = 0) {
 // several animals on one stage so they do not move in step.
 export function artHTML(n, size = 48, { animate = true, delay = 0 } = {}) {
   const d = HD_DATA[n];
-  if (!d) return px(n, size);
+  if (['compass','beaker','bulb','thermo','book','flower'].includes(n)) return detailed(n,size);
+  if (!d) return detailed(n,size);
   if (!animate || d.f.length < 2 || !d.a) return hdSVG(n, size, 0);
   return `<span class="hd-anim hd-${d.a}" style="--d:${(-delay).toFixed(2)}s">${d.f.map((_, i) => hdSVG(n, size, i)).join('')}</span>`;
 }

@@ -4,7 +4,7 @@ import './sprites2.js';
 import { installGrove, garden, discovery } from './grove.js';
 import { checkUpdate } from './updates.js';
 import { route, go, back, render, here, screen, sheet, modal, toast, confetti, sleep, avatar, stat, el, esc, $, app, setParentCheck, onLeave, costumeArt, installSpeechPill } from './ui.js';
-import { px } from './pixel.js';
+import { px } from './objects.js';
 import { artHTML } from './hdart.js';
 import { installSkin } from './frames.js';
 import { drawTrails } from './trail.js';
@@ -112,6 +112,9 @@ route('/student', () => {
     const [f1, code] = field('Student ID', { placeholder: 'BEE-XXXX-XXXX', autocapitalize: 'characters', autocomplete: 'username', spellcheck: false });
     const [f2, pw] = field('Password', { type: 'password', autocomplete: 'current-password' });
     const go1 = el('button', 'btn honey big wide', 'Sign in'), err = el('p', 'err');
+    f1.firstChild.insertAdjacentHTML('afterbegin',px('cards',24));
+    f2.firstChild.insertAdjacentHTML('afterbegin',px('lock',24));
+    go1.insertAdjacentHTML('afterbegin',px('play',26));
     body.append(f1, f2, err, go1);
     go1.onclick = async () => { busy(go1, true); err.textContent = ''; try { await Cl.studentLogin(code.value, pw.value); await Cl.loadState(); Cl.startRealtime(); Cl.flush(); loadDifficulty(); sfx('unlock'); go('/home', { replace: true }); } catch (e) { err.textContent = e.message; sfx('bad'); } busy(go1, false); };
   };
@@ -138,7 +141,7 @@ route('/new', () => {
     } else if (step === 1) {
       talk(`Pick your bee, ${ONB.name}! It will learn and play with you.`);
       const g = el('div', 'bee-grid');
-      STUDENT_BEES.forEach((id, k) => { const c = el('button', 'pick' + (ONB.bee === id ? ' sel' : '')); c.style.animationDelay = k * 30 + 'ms'; const h = el('div', 'pick-bee'); c.append(h, el('span', '', esc(BEE_NAME(id)))); new Bee(h, id, { tap: false }); c.onclick = () => { ONB.bee = id; g.querySelectorAll('.pick').forEach(x => x.classList.remove('sel')); c.classList.add('sel'); next.disabled = false; sfx('select'); }; g.append(c); });
+      STUDENT_BEES.forEach((id, k) => { const c = el('button', 'pick' + (ONB.bee === id ? ' sel' : '')); c.style.animationDelay = k * 30 + 'ms'; const h = el('div', 'pick-bee'); c.append(h, el('span', '', esc(BEE_NAME(id)))); const character = new Bee(h, id, { tap: false }); c.onclick = () => { character.mood('joy'); ONB.bee = id; g.querySelectorAll('.pick').forEach(x => x.classList.remove('sel')); c.classList.add('sel'); next.disabled = false; sfx('select'); }; g.append(c); });
       body.append(g); next.disabled = !ONB.bee;
     } else if (step === 2) {
       talk('What do you love? I will use it in my examples.', 'wow');
@@ -287,9 +290,9 @@ route('/home', () => {
       const sct = st.lesson && lesson(st.lesson), lp = (st.lesson && S.lessons[st.lesson]) || {};
       const n = el('button', `node step-${st.type}` + (st.type === 'challenge' ? ' boss' : '') + (done ? ' done' : isOpen ? ' open' : ' locked') + (here ? ' current' : ''));
       n.style.setProperty('--x', st.type === 'challenge' ? 0 : [0, 1, 0, -1][idx++ % 4]);
-      const icon = !isOpen ? px('lock', 34) : st.type === 'class' ? artHTML(sct.art || ch.art, 34, { animate: false }) : px(D.icon, 34);
+      const icon = st.type === 'class' ? artHTML(sct.art || ch.art, 34, { animate: false }) : px(st.type === 'quiz' ? 'book' : D.icon, 34);
       const stars = st.type === 'quiz' && lp.stars ? `<em>${'★'.repeat(lp.stars)}</em>` : '';
-      n.innerHTML = `<span class="disc">${icon}</span><span class="nlabel">${esc(D.label(st))}${stars}</span>`;
+      n.innerHTML = `<span class="disc">${icon}${!isOpen ? '<i class="seal">' + px('lock',24) + '</i>' : done ? '<i class="seal">' + px('check',24) + '</i>' : ''}</span><span class="nlabel">${esc(D.label(st))}${stars}</span>`;
       n.setAttribute('aria-label', `${D.label(st)}${st.type === 'class' ? ' class' : ''}${done ? ', done' : isOpen ? '' : ', locked'}`);
       n.onclick = () => { if (!isOpen) { sfx('lock'); n.classList.add('shake'); setTimeout(() => n.classList.remove('shake'), 400); return toast(D.locked); } go(D.route(st)); };
       if (here) { beeSet = true; const b = el('div', 'node-bee'); n.append(b); avatar(b, S.student?.bee || 'pip', S.student?.equipped || {}, { tap: false }); }

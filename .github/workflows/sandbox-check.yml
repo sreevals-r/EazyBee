@@ -68,7 +68,11 @@ jobs:
         run: |
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-34;google_apis;x86_64"
-          "$sdk/sdkmanager" platform-tools emulator "$image"
+          for attempt in 1 2 3; do
+            "$sdk/sdkmanager" platform-tools emulator "$image" && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 5
+          done
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb version
           export ANDROID_USER_HOME="$HOME/.android"

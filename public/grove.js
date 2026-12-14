@@ -1,7 +1,8 @@
 // The grove is painted once at sprite resolution. Motion lives on individual DOM sprites.
+import { artHTML } from './hdart.js';
 import { Bee } from './bee.js';
 import { el, modal } from './ui.js';
-import { px } from './pixel.js';
+import { px } from './objects.js';
 import { sfx } from './fx.js';
 
 function landscape(panorama) {
@@ -139,7 +140,7 @@ export function garden() {
     bud.dataset.sfx='chirp';
     bud.setAttribute('aria-label','Pollinate flower '+(buds.length+1));
     bud.setAttribute('aria-pressed','false');
-    bud.innerHTML = '<span></span>';
+    bud.innerHTML = px('flower',48);
     buds.push(bud);
     bud.onclick=()=>{
       if(buds.every(b=>b.matches('[aria-pressed=true]'))) {
@@ -163,6 +164,7 @@ export function garden() {
   return field;
 }
 
+const exhibits = ['magnifier','leafNet','carrot','compass','ruler','glass','thermo','cloud','sieve','sprout','tree','moon'];
 const discoveries = [
   'Observe one flower. What colour, shape and smell do you notice?',
   'Watch a leaf. Can you trace its veins?',
@@ -187,7 +189,7 @@ export function discovery(chapter) {
   button.onclick=()=>{
     button.classList.add('found');
     button.innerHTML=px('check',26);
-    modal({ title: chapter.n, html: '<p>'+tip+'</p>', bee:'pip', sound:'sparkle' }).then(()=>button.focus({preventScroll:true}));
+    modal({ title: chapter.n, html: '<div class="exhibit">'+artHTML(exhibits[chapter.no-1],144)+'</div><p>'+tip+'</p>', sound:'sparkle' }).then(()=>button.focus({preventScroll:true}));
   };
   return button;
 }

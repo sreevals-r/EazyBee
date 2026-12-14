@@ -1,7 +1,7 @@
 // Learning screens: lesson hub, interactive classroom with stories, quizzes (lesson, boss, term, practice, placement),
 // drag-and-drop assignments, Recall flashcards (FSRS) and the mentor doubt chat.
 import { route, go, here, screen, sheet, modal, toast, confetti, sleep, avatar, onLeave, leaving, el, esc, shuffle, stat, $ } from './ui.js';
-import { px } from './pixel.js';
+import { px } from './objects.js';
 import { artHTML } from './hdart.js';
 import { Bee } from './bee.js';
 import { sfx, haptic, stars as starBurst } from './fx.js';
@@ -134,7 +134,7 @@ route('/class/:id', async id => {
     if (tries < 1) return check(k, tries + 1);
   }
   async function recap(k) {
-    recapBox.innerHTML = `<div class="rc-art">${artHTML(mainArt(k), 56, { animate: false })}</div><div class="rc-text"><small>Remember</small><p>${esc(k.sum)}</p><span class="rc-deck">✓ Flashcards for this lesson go to your Recall deck</span></div>`;
+    recapBox.innerHTML = `<div class="rc-art">${artHTML(mainArt(k), 64)}</div><div class="rc-text"><small>Remember</small><p>${esc(k.sum)}</p><span class="rc-deck">✓ Flashcards for this lesson go to your Recall deck</span></div>`;
     await mode('recap'); hexa.mood('wink', 1200);
     await speak(rememberLine(k));
     await gate(); await sleep(mix.reduced ? 300 : 900);
@@ -327,8 +327,8 @@ export async function results({ kind, ref, score, stars, earned, achievements, o
   const b = el('div', 'res-bee'); s.append(b);
   const bee = avatar(b, S.student?.bee || 'pip', S.student?.equipped || {}); bee.mood(pass ? 'joy' : 'think', 2500);
   s.append(el('h2', '', kind === 'placement' ? 'Thanks! I know your level now.' : pass ? 'Well done!' : 'Good effort!'));
-  if (stars != null) s.append(el('div', 'res-stars', [0, 1, 2].map(i => `<span class="${i < stars ? 'on' : ''}" style="animation-delay:${300 + i * 250}ms">★</span>`).join('')));
-  s.append(el('div', 'res-row', `<div><b>${pct}%</b><small>score</small></div><div><b>+${earned}</b><small>Pots</small></div>`));
+  if (stars != null) s.append(el('div', 'res-stars', [0, 1, 2].map(i => `<span class="${i < stars ? 'on' : ''}" style="animation-delay:${300 + i * 250}ms">${px('star',42)}</span>`).join('')));
+  s.append(el('div', 'res-row', `<div><b>${pct}%</b><small>score</small></div><div><b>${px('honey',26)}+${earned}</b><small>Pots</small></div>`));
   if (offline) s.append(el('p', 'note', 'Saved on this phone. It will sync when you are online.'));
   if (kind === 'placement') s.append(el('p', 'note', 'Every learner starts at Chapter 1. Questions and explanations will now adjust to you.'));
   else if (!pass && kind !== 'practice') s.append(el('p', 'note', `You need ${Math.round(PASS * 100)}% to move on. Try the class again or practise.`));
@@ -385,7 +385,7 @@ async function recallSession(ids, { title, kind, ref, empty }) {
   for (const id of ids) {
     const q = itemRef(id); if (!q) continue;
     meter.firstChild.style.width = n / ids.length * 100 + '%';
-    card.className = 'flash'; card.innerHTML = `<div class="f-front">${artHTML(q.art || 'cards', 88, { animate: false })}<p>${esc(q.q)}</p></div><div class="f-back"><b>${esc(q.a)}</b></div>`;
+    card.className = 'flash'; card.innerHTML = `<div class="f-front"><span class="specimen">${artHTML(q.art || 'cards', 96)}</span><p>${esc(q.q)}</p></div><div class="f-back"><b>${esc(q.a)}</b></div>`;
     heard.textContent = ''; ctl.innerHTML = '';
     const mic = el('button', 'btn sky', px('mic', 22) + 'Say it'), flip = el('button', 'btn honey', px('cards', 22) + 'Show answer');
     mic.dataset.sfx = 'mic'; flip.dataset.sfx = 'flip';
