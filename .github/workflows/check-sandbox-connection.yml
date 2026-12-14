@@ -1,0 +1,28 @@
+name: Verify sandbox connection
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/student-sync-and-fork-setup]
+    paths: ['.github/workflows/check-sandbox-connection.yml']
+permissions: {}
+jobs:
+  verify:
+    if: github.repository == 'sreevals-r/EazyBee'
+    runs-on: ubuntu-latest
+    environment: sandbox
+    timeout-minutes: 3
+    steps:
+      - name: Check project and API keys without writing data
+        env:
+          URL: ${{ vars.SUPABASE_URL }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          PUBLIC_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SERVER_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -eu
+          [[ "$REF" =~ ^[a-z0-9]{20}$ && "$URL" == "https://$REF.supabase.co" ]]
+          [[ "$PUBLIC_KEY" == sb_publishable_* && "$SERVER_KEY" == sb_secret_* ]]
+          curl -fsS --max-time 20 -H "apikey: $PUBLIC_KEY" "$URL/auth/v1/settings" |
+            python3 -c 'import json,sys; data=json.load(sys.stdin); print("Public key accepted. Email auto-confirm:",data.get("mailer_autoconfirm"))'
+          curl -fsS --max-time 20 -H "apikey: $SERVER_KEY" "$URL/rest/v1/" -o /dev/null
+          echo "Server key accepted."
