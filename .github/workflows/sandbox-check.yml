@@ -2,8 +2,8 @@ name: EazyBee sandbox checks
 on:
   workflow_dispatch:
   push:
-    branches: [fix/student-sync-and-fork-setup]
-    paths: ['.github/workflows/sandbox-check.yml']
+    branches: [feat/honeywood]
+    paths: ['.github/workflows/sandbox-check.yml', 'public/**']
 permissions:
   contents: read
 jobs:
@@ -118,3 +118,23 @@ jobs:
           path: |
             dist/EazyBee-dev.apk
             dist/EazyBee-dev.apk.sha256
+  grove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - run: |
+          python3 -m pip install playwright
+          mkdir screens
+          sed 's/<your-project-ref>/offline-test/' public/config.example.js > public/config.js
+          python3 -m http.server 8791 --directory public &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://localhost:8791/ -o /dev/null
+          python3 test/grove.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Grove-preview
+          path: screens/

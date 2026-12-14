@@ -1,6 +1,7 @@
 // EazyBee v2 app shell: start-up, sign-in (student / grown-up), home path, store, profile, grown-up dashboard,
 // updates and the Bee Dash game. Learning screens live in learn.js.
 import './sprites2.js';
+import { installGrove, garden, discovery } from './grove.js';
 import { checkUpdate } from './updates.js';
 import { route, go, back, render, here, screen, sheet, modal, toast, confetti, sleep, avatar, stat, el, esc, $, app, setParentCheck, onLeave, costumeArt, installSpeechPill } from './ui.js';
 import { px } from './pixel.js';
@@ -28,7 +29,7 @@ setParentCheck(() => me.role === 'guardian');
 
 // ---------- start-up ----------
 async function boot() {
-  installSkin(); installTouch(); installSpeechPill();
+  installSkin(); installGrove(); installTouch(); installSpeechPill();
   // each screen has its song: the classroom is calm, quizzes are focused, everything else is the home tune
   const songFor = () => { const r = here(); return r.startsWith('/class') ? 'class' : /^\/(quiz|recall|cards)/.test(r) ? 'quiz' : 'home'; };
   setSong(songFor()); addEventListener('eb-route', () => setSong(songFor()));
@@ -88,9 +89,11 @@ function seasonBanner() {
 route('/welcome', () => {
   stopMusic();
   const s = screen('welcome');
-  const sky = el('div', 'sky-bees'); s.append(sky);
-  ['pip', 'lulu', 'zip', 'kiki', 'ivy'].forEach((id, i) => { const b = el('div', 'sky-bee'); b.style.cssText = `left:${8 + i * 19}%;animation-delay:${i * .4}s`; sky.append(b); new Bee(b, id); });
-  s.append(el('div', 'logo', '<b>Eazy</b><b>Bee</b>'), el('p', 'tag', 'CBSE Class 6 Science, the fun way'));
+  const scene = garden();
+  const title = el('div','grove-title');
+  title.append(el('div', 'logo', '<b>Eazy</b><b>Bee</b>'), el('p', 'tag', 'CBSE Class 6 Science'));
+  scene.append(title);
+  s.append(scene);
   const stu = el('button', 'btn honey big wide', px('star', 24) + "I'm a student"), gr = el('button', 'btn wide', px('home', 24) + "I'm a grown-up");
   stu.onclick = () => go('/student'); gr.onclick = () => go('/grownup');
   s.append(el('div', 'welcome-btns'), el('p', 'fine', 'Grown-ups can follow progress with the child’s Student ID.'));
@@ -275,6 +278,8 @@ route('/home', () => {
   for (const chId of term.chapters) {
     const ch = chapter(chId), chOpen = open.chapters.has(chId);
     const head = el('div', 'unit' + (chOpen ? '' : ' locked'), `${artHTML(ch.art, 40, { animate: false })}<div><small>Chapter ${ch.no}</small><b>${esc(ch.n)}</b></div>`);
+    const note = discovery(ch);
+    if (note) head.append(note);
     scroller.append(head);
     const path = el('div', 'path');
     for (const st of pathSteps(ch, { lessons: S.lessons, chapters: S.chapters }, open)) {
