@@ -47,7 +47,7 @@ async function boot() {
   Cl.checkContentUpdate(C.bundle).then(nb => { if (nb) { useBundle(nb); toast('New lessons downloaded.'); if (here() === '/home') render(); } });
   if (NATIVE) setupNative();
   Cl.loadConfig(applyConfig);
-  Cl.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') go('/welcome', { replace: true }); });
+  Cl.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { Cl.clearSession(); go('/welcome', { replace: true }); } });
   Cl.onChange(w => { if (w === 'state') paintBar(); if (String(w).startsWith('achievement:')) toast(px('crown', 18) + ' New achievement!'); });
   const first = () => { audioCtx(); if (me.role === 'student') startMusic(); removeEventListener('pointerdown', first); };
   addEventListener('pointerdown', first);
@@ -109,7 +109,7 @@ route('/student', () => {
     const [f2, pw] = field('Password', { type: 'password', autocomplete: 'current-password' });
     const go1 = el('button', 'btn honey big wide', 'Sign in'), err = el('p', 'err');
     body.append(f1, f2, err, go1);
-    go1.onclick = async () => { busy(go1, true); err.textContent = ''; try { await Cl.studentLogin(code.value, pw.value); await Cl.loadState(); Cl.startRealtime(); loadDifficulty(); sfx('unlock'); go('/home', { replace: true }); } catch (e) { err.textContent = e.message; sfx('bad'); } busy(go1, false); };
+    go1.onclick = async () => { busy(go1, true); err.textContent = ''; try { await Cl.studentLogin(code.value, pw.value); await Cl.loadState(); Cl.startRealtime(); Cl.flush(); loadDifficulty(); sfx('unlock'); go('/home', { replace: true }); } catch (e) { err.textContent = e.message; sfx('bad'); } busy(go1, false); };
   };
   tabs.onclick = e => e.target.dataset.t && show(e.target.dataset.t);
   show('in');
@@ -150,7 +150,7 @@ route('/new', () => {
         if (p1.value.length < 6) return (err.textContent = 'Use at least 6 letters or numbers.');
         if (p1.value !== p2.value) return (err.textContent = 'The two passwords are different.');
         busy(next, true, 'Making your account…');
-        try { const st = await Cl.studentSignup({ name: ONB.name, password: p1.value, bee: ONB.bee, interests: ONB.interests, grade: 6 }); await Cl.loadState(); Cl.startRealtime(); idCard(st.student_code); }
+        try { const st = await Cl.studentSignup({ name: ONB.name, password: p1.value, bee: ONB.bee, interests: ONB.interests, grade: 6 }); await Cl.loadState(); Cl.startRealtime(); Cl.flush(); idCard(st.student_code); }
         catch (e) { err.textContent = e.message; busy(next, false); }
       };
       return;
@@ -379,7 +379,7 @@ route('/me', async () => {
   const B2 = (ic, t, fn, cls = '') => { const b = el('button', 'row-btn ' + cls, px(ic, 24) + `<span>${esc(t)}</span>`); b.onclick = fn; acc.append(b); };
   if (NATIVE) B2('replay', 'Check for app update', () => checkUpdate(false));
   B2('lock', 'Privacy', () => modal({ title: 'Your privacy', html: '<p>We keep only your first name, your bee, your interests and your learning progress. Doubts you ask are saved so Prof. Hexa can help you later. Nothing is shown to other students. Only grown-ups you link can see your progress.</p>', art: 'lock' }));
-  B2('back', 'Sign out', async () => { if (await modal({ title: 'Sign out?', html: `<p>You will need your ID <b>${esc(st.student_code || '')}</b> and password to sign in again.</p>`, buttons: [{ label: 'Sign out', value: true, cls: 'berry' }, { label: 'Cancel', value: false }] })) { stopMusic(); await Cl.logout(); go('/welcome', { replace: true }); } });
+  B2('back', 'Sign out', async () => { if (await modal({ title: 'Sign out?', html: `<p>You will need your ID <b>${esc(st.student_code || '')}</b> and password to sign in again.</p>${Cl.pending() ? '<p>Pending work stays on this device. Sign back in with the same ID to sync it.</p>' : ''}`, buttons: [{ label: 'Sign out', value: true, cls: 'berry' }, { label: 'Cancel', value: false }] })) { stopMusic(); await Cl.logout(); go('/welcome', { replace: true }); } });
   B2('cross', 'Delete my account', async () => {
     const a = await modal({ title: 'Delete account?', html: '<p>This removes your progress, Pots and items for ever. Ask a grown-up first.</p>', buttons: [{ label: 'Delete for ever', value: true, cls: 'berry' }, { label: 'Keep it', value: false }] });
     if (!a) return; try { await Cl.deleteAccount(); go('/welcome', { replace: true }); toast('Account deleted.'); } catch (e) { toast(e.message); }

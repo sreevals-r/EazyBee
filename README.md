@@ -5,7 +5,7 @@ Prof. Hexa in a live classroom (pixel stories, quick checks, raise-hand doubts i
 adaptive quizzes, review with Recall flashcards (FSRS), do drag-and-drop tasks, earn Pots and dress up their bee.
 Grown-ups follow progress with the child's Student ID.
 
-**Download the Android app:** https://study.karthiksreenivasanp.social (GitHub Pages; always the latest release)
+[Android releases for this fork](https://github.com/sreevals-r/EazyBee/releases) will appear here when published.
 
 | Part | Where | Tech |
 |---|---|---|
@@ -19,10 +19,11 @@ Grown-ups follow progress with the child's Student ID.
 
 ## Quick start
 ```bash
-git clone https://github.com/karthiksreenivasanp/EazyBee.git && cd EazyBee
+git clone https://github.com/sreevals-r/EazyBee.git && cd EazyBee
 npm ci
 npm test            # lesson + learning-model checks
-npm run dev         # first run creates public/config.js: add a Supabase URL + publishable key, run again
+npm run dev         # reads SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY from the environment
+                    # or creates public/config.js for manual setup
                     # → http://localhost:8765
 ```
 Team members: read **[docs/TEAM-GUIDE.md](docs/TEAM-GUIDE.md)**. It shows how to run your own sandbox backend with your

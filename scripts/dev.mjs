@@ -5,7 +5,17 @@ import path from 'node:path';
 import { narrationLines, keyOf, LANG } from './lines.mjs';
 
 const ROOT = path.resolve('public'), PORT = +(process.env.PORT || 8765);
-if (!fs.existsSync(path.join(ROOT, 'config.js'))) {
+// Serve only public settings, leaving any existing local config untouched.
+const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key } = process.env;
+let config;
+if (url && key) {
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(url) || !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) {
+    throw new Error('Use a Supabase project URL and an sb_publishable_ key for browser development.');
+  }
+  const settings = { supabaseUrl: url.replace(/\/$/, ''), supabaseKey: key, audioBase: 'cloud',
+    versionCode: 0, versionName: 'web-dev', channel: 'dev' };
+  config = 'export const CONFIG = ' + JSON.stringify(settings) + ';';
+} else if (!fs.existsSync(path.join(ROOT, 'config.js'))) {
   fs.copyFileSync(path.join(ROOT, 'config.example.js'), path.join(ROOT, 'config.js'));
   console.log('Created public/config.js from config.example.js. Put your Supabase URL and publishable key in it, then run npm run dev again.');
   process.exit(1);
@@ -15,6 +25,10 @@ fs.writeFileSync(path.join(ROOT, 'audio', 'index.json'), JSON.stringify(narratio
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 http.createServer((req, res) => {
   const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (config && u === '/config.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' });
+    return res.end(config);
+  }
   let f = path.join(ROOT, u === '/' ? 'index.html' : u);
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('not found'); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
