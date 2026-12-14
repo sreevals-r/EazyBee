@@ -1,0 +1,120 @@
+name: EazyBee sandbox checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/student-sync-and-fork-setup]
+    paths: ['.github/workflows/sandbox-check.yml']
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    if: github.repository == 'sreevals-r/EazyBee' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: sandbox
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Check Supabase, mentor, speech and textbook lookup
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          : "${SUPABASE_URL:?Missing sandbox URL}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Missing sandbox publishable key}"
+          : "${SUPABASE_SECRET_KEY:?Missing sandbox secret}"
+          npm run test:cloud
+  android:
+    environment: sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - name: Build development APK
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          python3 -m pip install pillow
+          npm ci
+          npm ci --prefix android-app
+          [[ "$REF" =~ ^[a-z0-9]{20}$ && "$SUPABASE_URL" == "https://$REF.supabase.co" ]]
+          [[ "$SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[a-zA-Z0-9_-]+$ ]]
+          npm run apk:dev
+          python3 - <<'PYTEST'
+          import os, zipfile
+          with zipfile.ZipFile('dist/EazyBee-dev.apk') as apk:
+              code = apk.read('assets/public/app.js')
+              for key in ('SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY'):
+                  assert os.environ[key].encode() in code
+              assert b'offline-test.supabase.co' not in code
+          PYTEST
+          (cd dist && sha256sum EazyBee-dev.apk | tee EazyBee-dev.apk.sha256)
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify dist/EazyBee-dev.apk
+          unzip -tq dist/EazyBee-dev.apk
+          unzip -p dist/EazyBee-dev.apk assets/public/data/content.json | node -e "if(JSON.parse(require('fs').readFileSync(0)).chapters.length !== 12) process.exit(1)"
+      - name: Install and launch on Android
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;google_apis;x86_64"
+          "$sdk/sdkmanager" platform-tools emulator "$image"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb version
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd --force -n bee -k "$image" --path "$ANDROID_AVD_HOME/bee.avd"
+          if [ ! -f "$ANDROID_AVD_HOME/bee.ini" ]; then
+            test -f "$ANDROID_AVD_HOME/bee.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/bee.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/bee.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx bee
+          sudo apt-get install -y acl tesseract-ocr
+          sudo setfacl -m u:"$(whoami)":rw /dev/kvm
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd bee -no-window -no-audio -no-snapshot -no-boot-anim -gpu software -no-metrics &
+          pid=$!
+          trap 'adb emu kill || true' EXIT
+          until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do
+            kill -0 "$pid" || exit 1
+            if (( SECONDS > 500 )); then echo 'Emulator boot timed out'; exit 1; fi
+            sleep 4
+          done
+          adb shell input keyevent 82
+          adb install dist/EazyBee-dev.apk
+          adb shell am start -W -n in.eazybee.app.dev/in.eazybee.app.MainActivity
+          sleep 8
+          adb shell pidof in.eazybee.app.dev
+          # The moving bees prevent uiautomator from reaching an idle state.
+          # Read the rendered app without enabling WebView debugging.
+          for attempt in {1..12}; do
+            adb exec-out screencap -p > "$RUNNER_TEMP/welcome.png"
+            tesseract "$RUNNER_TEMP/welcome.png" stdout --psm 11 > "$RUNNER_TEMP/labels.txt"
+            if grep -Eiq 'student|grown.up|CBSE Class 6 Science' "$RUNNER_TEMP/labels.txt"; then
+              cat "$RUNNER_TEMP/labels.txt"
+              exit 0
+            fi
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/labels.txt"
+          adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
+          exit 1
+      - name: Save the tested APK and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: EazyBee-Dev
+          if-no-files-found: error
+          path: |
+            dist/EazyBee-dev.apk
+            dist/EazyBee-dev.apk.sha256

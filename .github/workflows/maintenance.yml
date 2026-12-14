@@ -12,7 +12,7 @@ on:
       delete_emails:
         description: Test accounts to delete (exact email addresses, comma separated; empty = none)
         type: string
-        default: parent-eamnbq@example.com, bee-r84j-r69t@students.eazybee.app, bee-s7e4-5zw9@students.eazybee.app
+        default: ''
   pull_request:
     paths: [scripts/fetch-kb.sh, scripts/kb.mjs, .github/workflows/maintenance.yml]
 permissions:
@@ -22,8 +22,8 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Download the chapter PDFs and count the passages
@@ -34,16 +34,21 @@ jobs:
           rm -rf kb
 
   run:
-    if: github.event_name == 'workflow_dispatch'
+    if: vars.PRODUCTION_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: production
     concurrency: { group: backend, cancel-in-progress: false }
     env:
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SANDBOX_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF: ${{ vars.PROD_SUPABASE_PROJECT_REF }}
+      SUPABASE_URL: ${{ vars.PROD_SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars.PROD_SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SECRET_KEY: ${{ secrets.PROD_SUPABASE_SECRET_KEY }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - name: Verify production project and email confirmation
+        run: node scripts/check-production.mjs
+      - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Check secrets

@@ -26,13 +26,16 @@ async function sha1(s: string) {
   const d = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-// The gateway has already verified the JWT signature (verify_jwt = true), so the claims can be read without another network call.
-function userOf(req: Request): { id: string } | null {
-  const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+// Validate the session with this project's Auth service before using privileged APIs.
+// Never trust a user ID read from an unverified token.
+async function userOf(req: Request): Promise<{ id: string } | null> {
+  const token = req.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  if (!token) return null;
   try {
-    const c = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    if (c.role !== 'authenticated' || !c.sub || c.exp * 1000 < Date.now()) return null;
-    return { id: c.sub };
+    const { data, error } = await admin.auth.getUser(token);
+    const user = data?.user;
+    if (error || !user?.id || user.role !== 'authenticated') return null;
+    return { id: user.id };
   } catch { return null; }
 }
 async function allowed(uid: string, kind: string) {
@@ -238,7 +241,7 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const route = new URL(req.url).pathname.split('/').filter(Boolean).pop();
-  const user = userOf(req);
+  const user = await userOf(req);
   if (!user) return json({ error: 'sign in first' }, 401);
   try {
     if (route === 'delete-account') { const { error } = await admin.auth.admin.deleteUser(user.id); return error ? json({ error: error.message }, 500) : json({ deleted: true }); }

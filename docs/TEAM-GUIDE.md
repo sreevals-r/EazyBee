@@ -14,7 +14,7 @@ is reviewed and merged. You never need the production keys.
 
 ## 2. Get the code (everyone)
 ```bash
-git clone https://github.com/karthiksreenivasanp/EazyBee.git && cd EazyBee
+git clone https://github.com/sreevals-r/EazyBee.git && cd EazyBee
 npm ci
 npm test                      # lesson + learning-model checks, all must pass
 ```
@@ -22,11 +22,12 @@ Ask the owner to add you as a collaborator (Write). Never commit `.env`, `public
 
 ## 3. Level A: browser only
 ```bash
-npm run dev                   # first run creates public/config.js and stops
+npm run dev
 ```
-Put a Supabase URL and **publishable** key in `public/config.js` (your sandbox from Level B, or the team dev values
+Set both `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in your shell to run without a config file.
+Otherwise the first run creates a template and stops. Put a Supabase URL and **publishable** key in `public/config.js` (your sandbox from Level B, or the team dev values
 the owner gives you), run `npm run dev` again and open http://localhost:8765. Edit files in `public/` or `content/`,
-then reload the page. Lesson voices stream from the team's public voice cache (`audioBase` in the config).
+then reload the page. Lesson voices stream from your project's public `tts` bucket with `audioBase: 'cloud'`. For an existing config, replace the old cache URL with `'cloud'`.
 
 Tips: Chrome DevTools → device toolbar → 360×780 to see a phone layout. Sign up a test student in the app; your
 progress, Pots and answers live in whichever backend your config points to.
@@ -55,8 +56,7 @@ progress, Pots and answers live in whichever backend your config points to.
    ```
 5. Point `public/config.js` at your sandbox (URL + publishable key) and `npm run dev`.
 6. Optional extras:
-   - `node scripts/pregen-v2.mjs` makes lesson voice clips in **your** bucket (uses your Sarvam credits). Not needed if
-     you keep the shared `audioBase`.
+   - `node scripts/pregen-v2.mjs` makes lesson voice clips in **your** bucket (uses your Sarvam credits). Skip this if your bucket already contains the clips.
    - AI grounding with the textbook: put the NCERT *Curiosity* chapter texts in `kb/fecu101.txt … fecu112.txt` and run
      `node scripts/seed-content.mjs 2` (not in Git for copyright reasons; the AI still works without it).
    - Live tests against your sandbox: `npm run test:cloud` (creates and deletes its own test users).
@@ -66,7 +66,7 @@ Your sandbox is yours: break it, reset it (`node scripts/migrate.mjs` on a fresh
 ## 5. Level C: EazyBee Dev on your phone
 ```bash
 set -a; source .env; set +a      # your sandbox values
-node scripts/fetch-audio.mjs     # optional: bundle lesson voices for offline (downloads from the shared cache)
+node scripts/fetch-audio.mjs     # optional: bundle lesson voices for offline (downloads from your project)
 npm run apk:dev                  # → dist/EazyBee-dev.apk
 ```
 Send `dist/EazyBee-dev.apk` to your phone and install it (allow installs from that app once). It installs as

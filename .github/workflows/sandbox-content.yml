@@ -1,0 +1,62 @@
+name: Initialise EazyBee sandbox lessons
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/student-sync-and-fork-setup]
+    paths: ['.github/workflows/sandbox-content.yml']
+permissions:
+  contents: read
+jobs:
+  initialise:
+    if: github.repository == 'sreevals-r/EazyBee'
+    environment: sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - name: Seed only an empty sandbox and check curriculum counts
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          set -eu
+          [[ "$REF" =~ ^[a-z0-9]{20}$ && "$SUPABASE_URL" == "https://$REF.supabase.co" ]]
+          node --input-type=module <<'JS'
+          import { createClient } from '@supabase/supabase-js';
+          import { execFileSync } from 'node:child_process';
+          import assert from 'node:assert/strict';
+          const env = process.env;
+          const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY);
+          const app = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY);
+          async function count(client, table) {
+            const { count, error } = await client.from(table).select('*', { count: 'exact', head: true });
+            if (error) throw new Error(table + ' unavailable: ' + error.message);
+            return count;
+          }
+          const expected = { chapters: 12, lessons: 36, concepts: 83, items: 443 };
+          // Migration 003 already inserts the sci6 subject.
+          if (await count(admin, 'chapters') === 0) {
+            for (const table of [...Object.keys(expected), 'content_meta', 'kb_chunks', 'students', 'guardians']) {
+              assert.equal(await count(admin, table), 0, table + ' already has data');
+            }
+            execFileSync(process.execPath, ['scripts/seed-content.mjs', '1'], { stdio: 'inherit' });
+          }
+          for (const [table, n] of Object.entries(expected)) {
+            assert.equal(await count(app, table), n, table);
+            console.log(table, n);
+          }
+          assert.equal(await count(app, 'content_meta'), 1);
+          assert.ok(await count(admin, 'kb_chunks') >= 83);
+          JS
+      - name: Exercise test accounts, grading, offline repeats and guardian links
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node --test test/cloud.test.mjs

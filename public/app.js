@@ -1,6 +1,7 @@
 // EazyBee v2 app shell: start-up, sign-in (student / grown-up), home path, store, profile, grown-up dashboard,
 // updates and the Bee Dash game. Learning screens live in learn.js.
 import './sprites2.js';
+import { checkUpdate } from './updates.js';
 import { route, go, back, render, here, screen, sheet, modal, toast, confetti, sleep, avatar, stat, el, esc, $, app, setParentCheck, onLeave, costumeArt, installSpeechPill } from './ui.js';
 import { px } from './pixel.js';
 import { artHTML } from './hdart.js';
@@ -47,7 +48,7 @@ async function boot() {
   Cl.checkContentUpdate(C.bundle).then(nb => { if (nb) { useBundle(nb); toast('New lessons downloaded.'); if (here() === '/home') render(); } });
   if (NATIVE) setupNative();
   Cl.loadConfig(applyConfig);
-  Cl.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') go('/welcome', { replace: true }); });
+  Cl.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { Cl.clearSession(); go('/welcome', { replace: true }); } });
   Cl.onChange(w => { if (w === 'state') paintBar(); if (String(w).startsWith('achievement:')) toast(px('crown', 18) + ' New achievement!'); });
   const first = () => { audioCtx(); if (me.role === 'student') startMusic(); removeEventListener('pointerdown', first); };
   addEventListener('pointerdown', first);
@@ -109,7 +110,7 @@ route('/student', () => {
     const [f2, pw] = field('Password', { type: 'password', autocomplete: 'current-password' });
     const go1 = el('button', 'btn honey big wide', 'Sign in'), err = el('p', 'err');
     body.append(f1, f2, err, go1);
-    go1.onclick = async () => { busy(go1, true); err.textContent = ''; try { await Cl.studentLogin(code.value, pw.value); await Cl.loadState(); Cl.startRealtime(); loadDifficulty(); sfx('unlock'); go('/home', { replace: true }); } catch (e) { err.textContent = e.message; sfx('bad'); } busy(go1, false); };
+    go1.onclick = async () => { busy(go1, true); err.textContent = ''; try { await Cl.studentLogin(code.value, pw.value); await Cl.loadState(); Cl.startRealtime(); Cl.flush(); loadDifficulty(); sfx('unlock'); go('/home', { replace: true }); } catch (e) { err.textContent = e.message; sfx('bad'); } busy(go1, false); };
   };
   tabs.onclick = e => e.target.dataset.t && show(e.target.dataset.t);
   show('in');
@@ -150,7 +151,7 @@ route('/new', () => {
         if (p1.value.length < 6) return (err.textContent = 'Use at least 6 letters or numbers.');
         if (p1.value !== p2.value) return (err.textContent = 'The two passwords are different.');
         busy(next, true, 'Making your account…');
-        try { const st = await Cl.studentSignup({ name: ONB.name, password: p1.value, bee: ONB.bee, interests: ONB.interests, grade: 6 }); await Cl.loadState(); Cl.startRealtime(); idCard(st.student_code); }
+        try { const st = await Cl.studentSignup({ name: ONB.name, password: p1.value, bee: ONB.bee, interests: ONB.interests, grade: 6 }); await Cl.loadState(); Cl.startRealtime(); Cl.flush(); idCard(st.student_code); }
         catch (e) { err.textContent = e.message; busy(next, false); }
       };
       return;
@@ -379,7 +380,7 @@ route('/me', async () => {
   const B2 = (ic, t, fn, cls = '') => { const b = el('button', 'row-btn ' + cls, px(ic, 24) + `<span>${esc(t)}</span>`); b.onclick = fn; acc.append(b); };
   if (NATIVE) B2('replay', 'Check for app update', () => checkUpdate(false));
   B2('lock', 'Privacy', () => modal({ title: 'Your privacy', html: '<p>We keep only your first name, your bee, your interests and your learning progress. Doubts you ask are saved so Prof. Hexa can help you later. Nothing is shown to other students. Only grown-ups you link can see your progress.</p>', art: 'lock' }));
-  B2('back', 'Sign out', async () => { if (await modal({ title: 'Sign out?', html: `<p>You will need your ID <b>${esc(st.student_code || '')}</b> and password to sign in again.</p>`, buttons: [{ label: 'Sign out', value: true, cls: 'berry' }, { label: 'Cancel', value: false }] })) { stopMusic(); await Cl.logout(); go('/welcome', { replace: true }); } });
+  B2('back', 'Sign out', async () => { if (await modal({ title: 'Sign out?', html: `<p>You will need your ID <b>${esc(st.student_code || '')}</b> and password to sign in again.</p>${Cl.pending() ? '<p>Pending work stays on this device. Sign back in with the same ID to sync it.</p>' : ''}`, buttons: [{ label: 'Sign out', value: true, cls: 'berry' }, { label: 'Cancel', value: false }] })) { stopMusic(); await Cl.logout(); go('/welcome', { replace: true }); } });
   B2('cross', 'Delete my account', async () => {
     const a = await modal({ title: 'Delete account?', html: '<p>This removes your progress, Pots and items for ever. Ask a grown-up first.</p>', buttons: [{ label: 'Delete for ever', value: true, cls: 'berry' }, { label: 'Keep it', value: false }] });
     if (!a) return; try { await Cl.deleteAccount(); go('/welcome', { replace: true }); toast('Account deleted.'); } catch (e) { toast(e.message); }
@@ -480,32 +481,5 @@ route('/parent/:sid', async sid => {
   un.onclick = async () => { if (!(await modal({ title: 'Unlink?', html: '<p>You will stop seeing this child’s progress.</p>', buttons: [{ label: 'Unlink', value: true, cls: 'berry' }, { label: 'Cancel', value: false }] }))) return; const { error } = await Cl.sb.from('guardian_links').delete().eq('guardian_id', me.user.id).eq('student_id', sid); if (error) toast(error.message); else go('/parent'); };
   body.append(un);
 });
-
-// ---------- private app updates (Android) ----------
-async function checkUpdate(quiet) {
-  try {
-    const rel = await Cl.latestRelease();
-    if (!rel || rel.version_code <= (CONFIG.versionCode || 0)) { if (!quiet) toast('You have the latest version.'); return; }
-    const mustUpdate = (CONFIG.versionCode || 0) < (rel.min_supported || 0);
-    const v = await modal({ title: `Update ${rel.version_name} is ready`, html: `<p>${esc(rel.notes || '')}</p><p class="fine">${(rel.size_bytes / 1048576).toFixed(1)} MB</p>`, art: 'star', dismiss: !mustUpdate, buttons: [{ label: 'Update now', value: true, cls: 'honey' }, ...(mustUpdate ? [] : [{ label: 'Later', value: false }])] });
-    if (v) runUpdate(rel);
-  } catch (e) { if (!quiet) toast(e.message); }
-}
-async function runUpdate(rel) {
-  const U = Plugins.AppUpdater;
-  if (!U) return toast('Updater not available in this build.');
-  const box = el('div', 'upd', `<h3>Downloading ${esc(rel.version_name)}</h3><i class="barw"><b></b></i><p class="fine">0%</p>`);
-  const sh = sheet(box);
-  const h = await U.addListener('progress', p => { const pct = Math.round(p.done / Math.max(1, p.total) * 100); box.querySelector('b').style.width = pct + '%'; box.querySelector('p').textContent = `${pct}% · ${(p.done / 1048576).toFixed(1)} MB`; });
-  try {
-    const r = await U.download({ url: rel.apk_url, sha256: rel.sha256, size: rel.size_bytes });
-    box.querySelector('p').textContent = 'Checked: the file is genuine (SHA-256 matches).';
-    const perm = await U.canInstall();
-    if (!perm.allowed) { await modal({ title: 'One-time permission', html: '<p>Android will open settings. Turn on <b>Allow from this source</b> for EazyBee, then come back.</p>', art: 'lock' }); await U.openInstallSettings(); }
-    await U.install({ path: r.path });
-    box.querySelector('p').textContent = 'Android will ask you to confirm the install.';
-  } catch (e) { box.querySelector('p').textContent = 'Update failed: ' + e.message + '. Your current app still works. Try again later.'; }
-  finally { h?.remove?.(); }
-}
 
 boot();

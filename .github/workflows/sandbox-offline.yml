@@ -1,0 +1,34 @@
+name: Test sandbox offline sign-out
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/student-sync-and-fork-setup]
+    paths: ['.github/workflows/sandbox-offline.yml', 'test/offline_account.py']
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.repository == 'sreevals-r/EazyBee'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: sandbox
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: |
+          python3 -m pip install playwright
+          google-chrome --version
+      - name: Check sign-out and account switching in Chrome
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          [[ "$REF" =~ ^[a-z0-9]{20}$ && "$SUPABASE_URL" == "https://$REF.supabase.co" ]]
+          node scripts/dev.mjs &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://localhost:8765/ -o /dev/null
+          python3 -u test/offline_account.py

@@ -1,6 +1,8 @@
+import { readMentorStream } from './mentor-stream.js';
 // Cloud layer: Supabase auth, cached state, offline outbox, realtime, content updates and the AI edge function.
 // Only the publishable key is shipped; every privileged action runs in database functions or the edge function.
 import { createClient } from './vendor/supabase.js';
+import { createOutbox, migrateLegacy } from './outbox.js';
 import { CONFIG } from './config.js';
 
 // Every database call gets a 15 s limit, so a stalled mobile connection shows "try again" instead of spinning for ever.
@@ -11,7 +13,7 @@ function timedFetch(url, opts = {}) {
 }
 export const sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'eb.auth' }, global: { fetch: timedFetch } });
 const FN = `${CONFIG.supabaseUrl}/functions/v1/ai`;
-const ls = { get: (k, d = null) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }, del: k => { try { localStorage.removeItem(k); } catch { } } };
+const ls = { get: (k, d = null) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, del: k => { try { localStorage.removeItem(k); } catch { } } };
 export const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
 export const localDay = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const listeners = new Set();
@@ -70,38 +72,64 @@ export async function googleLogin() {
 }
 export async function whoAmI() {
   const { data } = await sb.auth.getSession();
+  if (me.user?.id !== data.session?.user.id) queue.detach();
+  if (S.student && S.student.id !== data.session?.user.id) clearCache();
   me.user = data.session?.user || null; me.role = null; me.student = null; me.guardian = null;
   if (!me.user) return me;
-  if (me.user.email?.endsWith('@students.eazybee.app') && S.student?.id === me.user.id) { me.role = 'student'; me.student = S.student; return me; }
+  if (me.user.email?.endsWith('@students.eazybee.app') && S.student?.id === me.user.id) { me.role = 'student'; me.student = S.student; queue.attach(me.user.id); return me; }
   if (me.user.email?.endsWith('@students.eazybee.app')) {
     me.role = 'student';
     const { data: s } = await sb.from('students').select('*').eq('id', me.user.id).maybeSingle();
-    me.student = s || ls.get('eb.cache')?.student || null;
+    me.student = s || null;
   } else {
     const { data: g } = await sb.from('guardians').select('*').eq('id', me.user.id).maybeSingle();
     if (g) { me.role = 'guardian'; me.guardian = g; }
     else { const { data: s } = await sb.from('students').select('*').eq('id', me.user.id).maybeSingle(); if (s) { me.role = 'student'; me.student = s; } }
   }
+  if (me.role === 'student') queue.attach(me.user.id);
   return me;
 }
 // A saved session can outlive its account (deleted on the server). Checked in the background after start-up;
 // returns true when the account is gone and the session was cleared.
 export async function verifyAccount() {
   if (!me.user || navigator.onLine === false) return false;
+  const owner = me.user.id;
   const { error } = await sb.auth.getUser();
+  if (me.user?.id !== owner) return false;
   if (!(error && (error.status === 401 || error.status === 403 || /does not exist|not found/i.test(error.message)))) return false;
-  stopRealtime(); await sb.auth.signOut({ scope: 'local' }).catch(() => { }); ls.del('eb.cache'); ls.del('eb.outbox'); outbox = [];
-  Object.assign(S, { student: null, lessons: {}, chapters: {}, terms: {}, mastery: {}, memory: {}, inventory: [], achievements: [] });
-  me.user = me.role = me.student = me.guardian = null; return true;
+  clearSession();
+  await sb.auth.signOut({ scope: 'local' }).catch(() => { });
+  return true;
 }
-export async function logout() { stopRealtime(); await sb.auth.signOut(); ls.del('eb.cache'); ls.del('eb.outbox'); me.user = me.role = me.student = me.guardian = null; }
+function clearCache() {
+  ls.del('eb.cache');
+  Object.assign(S, { student: null, lessons: {}, chapters: {}, terms: {}, mastery: {}, memory: {}, inventory: [], achievements: [], updated: 0 });
+}
+export function clearSession() {
+  queue.detach();
+  stopRealtime();
+  clearCache();
+  me.user = me.role = me.student = me.guardian = null;
+}
+export async function logout() {
+  clearSession();
+  // Global sign-out leaves the session on disk when the network fails.
+  // Keep its online behaviour, but always sign out this device on failure.
+  if (navigator.onLine !== false) {
+    const result = await sb.auth.signOut().catch(() => null);
+    if (result && !result.error) return;
+  }
+  await sb.auth.signOut({ scope: 'local' });
+}
 
 // ---------- student state (cached for offline) ----------
 export const S = ls.get('eb.cache', null) || { student: null, lessons: {}, chapters: {}, terms: {}, mastery: {}, memory: {}, inventory: [], achievements: [], updated: 0 };
 const saveCache = () => { S.updated = Date.now(); ls.set('eb.cache', S); };
 export async function loadState() {
   if (me.role !== 'student') return S;
+  const owner = me.user.id;
   const { data, error } = await sb.rpc('my_snapshot');
+  if (me.user?.id !== owner) return S;
   if (error) throw error;
   if (!data) return S;
   S.student = data.student;
@@ -120,34 +148,19 @@ export async function updateProfile(p) {
 }
 
 // ---------- outbox: answers and finished sessions survive offline, sent in order, idempotent on the server ----------
-let outbox = ls.get('eb.outbox', []), flushing = null;
-export const pending = () => outbox.length;
-function enqueue(op) { outbox.push(op); ls.set('eb.outbox', outbox); }
-export function flush() {
-  if (flushing) return flushing;
-  // the reset is chained after assignment, so a flush that finds nothing to do can never leave `flushing` stuck
-  flushing = drain().finally(() => { flushing = null; emit('outbox'); });
-  return flushing;
-}
-async function drain() {
-  await null;
-  while (outbox.length && navigator.onLine !== false) {
-    const op = outbox[0]; let r;
-    try { r = op.t === 'attempts' ? await sb.rpc('submit_attempts', { p_attempts: op.a }) : await sb.rpc('finish_session', op.a); }
-    catch { break; }
-    if (r.error && /fetch|network|Failed|timeout/i.test(r.error.message)) break;
-    outbox.shift(); ls.set('eb.outbox', outbox);
-    if (r.error) { console.warn('dropped', op.t, r.error.message); continue; }
-    if (r.data?.state) mergeState(r.data.state);
-    waiters.get(op.k)?.(r.data); waiters.delete(op.k);
+migrateLegacy(ls, S.student?.id);
+const queue = createOutbox({
+  storage: ls, uuid, online: () => navigator.onLine !== false,
+  onState: mergeState, onChange: () => emit('outbox'),
+  async submit(op, owner) {
+    const { data } = await sb.auth.getSession();
+    if (data.session?.user.id !== owner || me.user?.id !== owner) throw new Error('Session changed');
+    return op.t === 'attempts' ? sb.rpc('submit_attempts', { p_attempts: op.a }) : sb.rpc('finish_session', op.a);
   }
-}
-setInterval(() => { if (outbox.length) flush(); }, 30000);
-const waiters = new Map();
-const send = (t, a, ms = 6000) => new Promise(res => {
-  const k = uuid(); enqueue({ t, a, k }); waiters.set(k, res);
-  flush(); setTimeout(() => { if (waiters.has(k)) { waiters.delete(k); res(null); } }, ms);
 });
+export const { pending, flush } = queue;
+const { send } = queue;
+setInterval(() => { if (pending()) flush(); }, 30000);
 // attempts: [{item_id, response, mode, ms, hints, p_pred, session_id, session_kind, session_ref}] → server results or null offline
 export function submitAttempts(list) { return send('attempts', list.map(a => ({ id: a.id || uuid(), client_at: new Date().toISOString(), ...a }))); }
 export async function finishSession(id, kind, ref, extra = {}) {
@@ -208,25 +221,14 @@ export async function mentorChat(body, { onMeta, onDelta, signal } = {}) {
   const t = await token(); if (!t) throw new Error('Please sign in again.');
   const r = await fetch(`${FN}/chat`, { method: 'POST', signal, headers: { Authorization: `Bearer ${t}`, apikey: CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `Mentor error ${r.status}`); }
-  const dec = new TextDecoder(), rd = r.body.getReader(); let buf = '', full = '';
-  for (;;) {
-    const { value, done } = await rd.read(); if (done) break;
-    buf += dec.decode(value, { stream: true }); let i;
-    while ((i = buf.indexOf('\n\n')) >= 0) {
-      const blk = buf.slice(0, i); buf = buf.slice(i + 2);
-      const ev = blk.match(/^event: (\w+)/m)?.[1], d = blk.match(/^data: (.*)$/m)?.[1]; if (!ev || !d) continue;
-      const j = JSON.parse(d);
-      if (ev === 'meta') onMeta?.(j); else if (ev === 'delta') { full += j.t; onDelta?.(j.t, full); } else if (ev === 'error') throw new Error(j.error); else if (ev === 'done') full = j.text || full;
-    }
-  }
-  return full;
+  return readMentorStream(r.body, { onMeta, onDelta });
 }
 export const ttsPublicUrl = (lang, key) => `${CONFIG.supabaseUrl}/storage/v1/object/public/tts/${lang}/${key}.mp3`;
 export async function ttsFetch(text, lang, pace) { return (await call('tts', { text, lang, pace })).blob(); }
 export async function stt(blob, lang) { const fd = new FormData(); fd.append('file', blob, 'a.' + (blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm')); if (lang) fd.append('lang', lang); return (await call('stt', fd, true)).json(); }
 export async function checkSpoken(itemId, transcript) { return (await call('check', { item_id: itemId, transcript })).json(); }
 export async function resolveDoubts(concept) { try { return await (await call('resolve', { concept })).json(); } catch { return null; } }
-export async function deleteAccount() { const j = await (await call('delete-account', {})).json(); await logout(); return j; }
+export async function deleteAccount() { const j = await (await call('delete-account', {})).json(); queue.detach(true); await logout(); return j; }
 
 // ---------- app releases (private distribution) ----------
 export async function latestRelease() {
