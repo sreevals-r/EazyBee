@@ -8,8 +8,8 @@ JDK 21, Android SDK (`ANDROID_HOME`), ffmpeg.
 1. Create a project (Postgres 17). Note the **project ref**, the **URL**, the **publishable key** and a **secret key**
    (Project Settings → API keys) and create a **personal access token** (Account → Access tokens).
 2. Apply the schema: `SUPABASE_PROJECT_REF=… SUPABASE_ACCESS_TOKEN=… node scripts/migrate.mjs`
-3. Auth → Providers: Email on. Until you configure custom SMTP, turn on auto-confirm (the built-in mailer only sends
-   to project members). For Google sign-in add the Google OAuth client ID/secret and the redirect URL `in.eazybee.app://auth`.
+3. Enable email sign-in. Only the disposable sandbox uses auto-confirm. For production configure SMTP,
+   require email confirmation and verify sign-in with an actual inbox. See the student signup limitation below.
 4. Edge Functions → Secrets: add `SARVAM_API_KEY`. Deploy the function: `bash scripts/deploy-function.sh`.
 5. Storage buckets `releases` and `tts` are created by the migrations (public read).
 6. Knowledge base (AI grounding, server-only): put the NCERT *Curiosity* chapter texts in `kb/fecu101.txt … fecu112.txt`
@@ -20,19 +20,43 @@ JDK 21, Android SDK (`ANDROID_HOME`), ffmpeg.
 8. Narration audio (needs the Sarvam key): `node scripts/pregen-v2.mjs` (uploads to the `tts` bucket).
 
 ## 3. GitHub repository settings (owner)
-**Secrets** (Settings → Secrets and variables → Actions → Secrets):
+### Sandbox and Android phone checks
 
-| Name | Used by |
+Set the repository variables `SUPABASE_URL`, `SUPABASE_PROJECT_REF` and `SUPABASE_PUBLISHABLE_KEY`
+for the sandbox. Store `SUPABASE_SECRET_KEY` only in the sandbox environment. Main CI uses temporary
+test accounts. Use fictitious data because this sandbox allows sign-in without confirming email.
+
+1. Download the Android artifact from EazyBee sandbox checks, extract it and open EazyBee-dev.apk.
+   If needed, allow installation from the file manager temporarily, then revoke that permission.
+2. Register a test student, save the Bee ID privately, open a lesson, complete a quiz and check progress.
+3. Switch to airplane mode, complete another activity, restart the app and reconnect. Verify the progress
+   syncs once and survives signing out and back in. Confirm a different user cannot see the first user's data.
+4. Test mentor answers, audio playback and microphone permission. Sign in as a test guardian and check linking.
+   Record the device model, Android version, build and any failed steps.
+
+### Production checklist
+
+Leave repository variables `PRODUCTION_ENABLED` and `ANDROID_RELEASE_ENABLED` unset during testing.
+Create a separate production project and a protected GitHub environment named `production`.
+Require deployment approval and restrict allowed branches and tags. Configure these values there.
+
+| Type | Names |
 |---|---|
-| `SUPABASE_SECRET_KEY` | content publishing, release publishing, live tests |
-| `SUPABASE_ACCESS_TOKEN` | migrations, AI function deploy |
-| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 release.jks` of the release keystore |
-| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` | APK signing (alias `eazybee`) |
+| Variables | `PROD_SUPABASE_PROJECT_REF`, `PROD_SUPABASE_URL`, `PROD_SUPABASE_PUBLISHABLE_KEY` |
+| Secrets | `PROD_SUPABASE_SECRET_KEY`, `PROD_SUPABASE_ACCESS_TOKEN` |
+| Android signing secrets | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD` |
 
-**Variables** (same page → Variables): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_PROJECT_REF`.
+Keep the original signing keystore and password securely backed up outside GitHub. Use the same key for
+all updates. Never upload a private key to source control.
 
-**Environment** `production` (Settings → Environments): add yourself as required reviewer, so database deploys and
-releases wait for approval.
+**Launch blocker** — generated student addresses have no inbox. Implement and test a verified guardian
+or school provisioning flow before launch. Test confirmation, password recovery and redirects for guardians.
+Do not disable production email verification to get past the student signup screen.
+
+After review, setting `PRODUCTION_ENABLED` to `true` permits backend, maintenance and Pages jobs.
+Only after phone testing and signup validation, setting `ANDROID_RELEASE_ENABLED` to `true` as well
+permits signed publication via a version tag or manual Android release. Check that versionCode increases.
+Production jobs check for a separate project and confirmed email before making changes.
 
 **Branch protection** (Settings → Branches → Add rule for `main`): require a pull request, 1 approval, code-owner
 review, status check `CI / test`, and up-to-date branches; block force pushes.
@@ -41,19 +65,7 @@ review, status check `CI / test`, and up-to-date branches; block force pushes.
 `pages.yml` workflow publishes `site/` to that branch on every change. With an account custom domain the site is at
 `https://<your-domain>/EazyBee/`, otherwise `https://<owner>.github.io/EazyBee/`.
 
-**Own domain for the download site** (the team uses `study.karthiksreenivasanp.social`, a subdomain of the
-owner's portfolio domain `karthiksreenivasanp.social`):
-1. At the domain registrar (name.com: My Domains → `karthiksreenivasanp.social` → DNS Records) add a record:
-   Type `CNAME`, Host `study`, Answer `<owner>.github.io` (here `karthiksreenivasanp.github.io`), TTL 300.
-   Leave the portfolio records alone: the four `A` records on the bare domain and the `www` CNAME.
-2. GitHub → Settings → Secrets and variables → Actions → Variables: set `PAGES_DOMAIN` =
-   `study.karthiksreenivasanp.social`, then Actions → Download site (GitHub Pages) → Run workflow. (The workflow
-   writes the `CNAME` file, so later deploys keep the domain.)
-3. Settings → Pages: the custom domain shows `study.karthiksreenivasanp.social`; when the DNS check passes, tick
-   **Enforce HTTPS**.
-4. Recommended: your GitHub account → Settings → Pages → **Add a domain** `karthiksreenivasanp.social`, add the TXT
-   record it shows at the registrar, and click **Verify** so nobody else can claim it or its subdomains.
-A subdomain can only be added under a domain you own: `study.<name>` needs `<name>` registered in your account first.
+For an optional custom domain, configure DNS for a domain you own, set `PAGES_DOMAIN` and enable HTTPS.
 
 **Collaborators** (Settings → Collaborators): invite teammates with *Write* (they open PRs; merges need review).
 

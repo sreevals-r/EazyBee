@@ -9,8 +9,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Local PostgreSQL for the server-rule tests
@@ -30,7 +30,7 @@ jobs:
             echo "A secret-looking value is committed. Remove it and rotate it."; exit 1; fi
           test ! -f .env && test ! -f public/config.js
   live-tests:
-    # Live tests hit the real backend; they run on main only and only when the repository has the secrets.
+    environment: sandbox
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: test
@@ -39,9 +39,13 @@ jobs:
       SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Security and server-rule tests (skips without secrets)
-        run: node --test test/cloud.test.mjs
+      - name: Sandbox account and server-rule tests
+        run: |
+          : "${SUPABASE_SECRET_KEY:?Missing sandbox secret}"
+          : "${SUPABASE_URL:?Missing sandbox URL}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Missing sandbox key}"
+          node --test test/cloud.test.mjs
