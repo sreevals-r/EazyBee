@@ -67,7 +67,7 @@ jobs:
             printf 'avd.ini.encoding=UTF-8\npath=%s/bee.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/bee.ini"
           fi
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx bee
-          sudo apt-get install -y acl
+          sudo apt-get install -y acl tesseract-ocr
           sudo setfacl -m u:"$(whoami)":rw /dev/kvm
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd bee -no-window -no-audio -no-snapshot -no-boot-anim -gpu software -no-metrics &
@@ -85,9 +85,17 @@ jobs:
           adb shell am start -W -n in.eazybee.app.dev/in.eazybee.app.MainActivity
           sleep 8
           adb shell pidof in.eazybee.app.dev
-          for attempt in {1..10}; do
-            adb shell uiautomator dump /sdcard/bee.xml
-            if adb shell cat /sdcard/bee.xml | grep -qi student; then exit 0; fi
-            sleep 2
+          # The moving bees prevent uiautomator from reaching an idle state.
+          # Read the rendered app without enabling WebView debugging.
+          for attempt in {1..12}; do
+            adb exec-out screencap -p > "$RUNNER_TEMP/welcome.png"
+            tesseract "$RUNNER_TEMP/welcome.png" stdout --psm 11 > "$RUNNER_TEMP/labels.txt"
+            if grep -Eiq 'student|grown.up|CBSE Class 6 Science' "$RUNNER_TEMP/labels.txt"; then
+              cat "$RUNNER_TEMP/labels.txt"
+              exit 0
+            fi
+            sleep 3
           done
+          cat "$RUNNER_TEMP/labels.txt"
+          adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
           exit 1
