@@ -54,3 +54,9 @@ jobs:
           assert.equal(await count(app, 'content_meta'), 1);
           assert.ok(await count(admin, 'kb_chunks') >= 83);
           JS
+      - name: Exercise test accounts, grading, offline repeats and guardian links
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node --test test/cloud.test.mjs
