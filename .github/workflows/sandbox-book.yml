@@ -1,0 +1,52 @@
+name: Initialise sandbox mentor passages
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/student-sync-and-fork-setup]
+    paths: ['.github/workflows/sandbox-book.yml']
+permissions:
+  contents: read
+jobs:
+  passages:
+    if: github.repository == 'sreevals-r/EazyBee'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: sandbox
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - name: Download and check all 12 chapters
+        run: |
+          sudo apt-get install -y -qq poppler-utils
+          bash scripts/fetch-kb.sh kb
+          node --test test/kbseed.test.mjs
+      - name: Add missing textbook passages without replacing the existing mentor notes
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          [[ "$REF" =~ ^[a-z0-9]{20}$ && "$SUPABASE_URL" == "https://$REF.supabase.co" ]]
+          node --input-type=module <<'JS'
+          import { createClient } from '@supabase/supabase-js';
+          import { bookPassages } from './scripts/kb.mjs';
+          import { chapters } from './content/index.mjs';
+          import assert from 'node:assert/strict';
+          const rows = bookPassages(chapters, '.');
+          assert.ok(rows?.length >= 900 && chapters.every(c => rows.some(r => r.chapter_id === c.id)));
+          const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY);
+          const { count, error } = await sb.from('kb_chunks').select('*', {count:'exact', head:true}).eq('src','book');
+          assert.ifError(error);
+          if (count === 0) {
+            const result = await sb.from('kb_chunks').insert(rows);
+            assert.ifError(result.error);
+            console.log('Passages loaded:', rows.length);
+          }
+          JS
+          node --test --test-name-pattern='the knowledge base|search puts|a question that matches' test/kb.test.mjs
+      - if: always()
+        run: rm -rf kb
