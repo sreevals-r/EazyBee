@@ -40,7 +40,8 @@ jobs:
             return count;
           }
           const expected = { chapters: 12, lessons: 36, concepts: 83, items: 443 };
-          if (await count(admin, 'subjects') === 0) {
+          // Migration 003 already inserts the sci6 subject.
+          if (await count(admin, 'chapters') === 0) {
             for (const table of [...Object.keys(expected), 'content_meta', 'kb_chunks', 'students', 'guardians']) {
               assert.equal(await count(admin, table), 0, table + ' already has data');
             }
