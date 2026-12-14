@@ -464,3 +464,11 @@ html.reduced .relic g,html.reduced .bee .paw,html.reduced .bee .wing {animation:
 .scr .btn:not(.small,.grade):active .relic {animation:badge-in .28s steps(5);}
 .scr .opt.sel .sample-art { animation:badge-in .36s steps(5); }
 .actor.tapme::after { content:'';width:24px;height:24px;background:var(--g-cursor) center/contain no-repeat; rotate:-125deg; }
+/* Do not leave the student waiting for staggered answers in reduced-motion mode. */
+html.reduced :is(.opt,.res-stars span,.pick,.chip) {animation-delay:0s!important;}
+@media (prefers-reduced-motion:reduce) {
+  :is(.opt,.res-stars span,.pick,.chip) {animation-delay:0s!important;}
+}
+.pics .opt span {overflow-wrap:anywhere;}
+.opts.grid3.pics {grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));}
+.pics .opt {padding-inline:4px;}

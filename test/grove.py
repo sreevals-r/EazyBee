@@ -58,6 +58,7 @@ with sync_playwright() as pw:
  }""")
  p.locator('.opt[data-i="0"]').click()
  assert p.evaluate('question.local()===1')
+ p.wait_for_function("""()=>[...document.querySelectorAll('.opt')].every(b=>getComputedStyle(b).opacity==='1' && b.scrollWidth<=b.clientWidth+1)""",timeout=2500)
  p.screenshot(path='screens/quiz.png')
  p.evaluate("""async()=>{
    const {results}=await import('./learn.js');
@@ -65,6 +66,7 @@ with sync_playwright() as pw:
  }""")
  p.wait_for_timeout(500)
  assert p.locator('.res-stars .on svg').count()==3
+ p.wait_for_function("()=>[...document.querySelectorAll('.res-stars span')].every(b=>b.getBoundingClientRect().width>25)",timeout=2500)
  p.screenshot(path='screens/rewards.png')
  # Exercise each object and character without a live student account.
  p.set_viewport_size({'width':720,'height':960})
