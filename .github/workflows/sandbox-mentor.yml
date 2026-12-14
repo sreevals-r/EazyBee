@@ -1,0 +1,32 @@
+name: Check sandbox mentor
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/student-sync-and-fork-setup]
+    paths: ['.github/workflows/sandbox-mentor.yml', 'test/mentor-ready.mjs']
+permissions:
+  contents: read
+jobs:
+  mentor:
+    if: github.repository == 'sreevals-r/EazyBee'
+    environment: sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - name: Verify deployed application and run enabled live checks
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          [[ "$REF" =~ ^[a-z0-9]{20}$ && "$SUPABASE_URL" == "https://$REF.supabase.co" ]]
+          node test/mentor-ready.mjs
+          if grep -qx 'ready=true' "$GITHUB_OUTPUT"; then
+            node --test test/ai.test.mjs test/kb.test.mjs
+          fi
