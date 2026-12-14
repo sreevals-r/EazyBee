@@ -171,7 +171,7 @@ button.chip:active { transform: translateY(var(--apx)); filter: none; }
 .node.done .disc { background-image: var(--stone-done); }
 .node.locked .disc { background-image: var(--stone-locked); }
 .node.boss .disc, .node.boss.open .disc, .node.boss.locked .disc, .node.boss.done .disc { background-image: var(--stone-boss); }
-.node .disc svg { width: 48px; height: 48px; margin-top: -12px; }
+.node .disc svg { width: 42px; height: 42px; margin-top: -12px; }
 .node.boss .disc svg { width: 24px; height: 24px; margin-top: 30px; }
 .node:active .disc { transform: translateY(var(--apx)); }
 .nlabel { margin-top: var(--s1); max-width: 10rem; padding: 2px var(--s2); font-size: .875rem; font-weight: 800; line-height: 1.125rem;
@@ -453,3 +453,14 @@ button:focus-visible { outline:3px solid #2d516e; outline-offset:3px; }
 @media (prefers-reduced-motion:reduce) { .relic g,.bee .paw,.bee .wing {animation:none!important;} }
 html.reduced .relic g,html.reduced .bee .paw,html.reduced .bee .wing {animation:none!important;}
 .relic .blades {animation:mill-spin 5s steps(32) infinite;} @keyframes mill-spin {to{transform:rotate(360deg)}}
+.avatar .cos-neck { width:35%;height:35%;left:32.5%;top:56%; }
+.avatar .cos-face { width:53%;height:53%;left:23.5%;top:23%; }
+.avatar .cos-head { top:-16%; }
+.avatar .cos { animation:carry 2.2s ease-in-out infinite; }
+@keyframes carry { 50%{translate:0 -3.3cqw;} }
+.avatar { container-type:inline-size; }
+.scr .meter { border:2px solid #442b31;border-radius:0;background:#bf9876;box-shadow:inset 0 3px #976644; }
+.scr .meter i { border-radius:0;box-shadow:inset 0 2px #ffefaa,inset 0 -2px #b76e20; }
+.scr .btn:not(.small,.grade):active .relic {animation:badge-in .28s steps(5);}
+.scr .opt.sel .sample-art { animation:badge-in .36s steps(5); }
+.actor.tapme::after { content:'';width:24px;height:24px;background:var(--g-cursor) center/contain no-repeat; rotate:-125deg; }

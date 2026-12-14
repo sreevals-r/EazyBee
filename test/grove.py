@@ -48,6 +48,24 @@ with sync_playwright() as pw:
  p.locator('.welcome-btns button').last.click()
  p.wait_for_selector('.auth',timeout=3000)
  assert not errors,errors
+ # Check the picture-choice renderer at the smallest supported width.
+ p.evaluate("""async()=>{
+   const {render}=await import('./questions.js');
+   const {screen}=await import('./ui.js');
+   const body=screen('quiz');
+   const choices=[['compass','Compass'],['ruler','Ruler'],['thermo','Thermometer'],['balance','Balance']];
+   window.question=render({t:'pic',q:'Which tool helps you find north?',o:choices,a:0},body);
+ }""")
+ p.locator('.opt[data-i="0"]').click()
+ assert p.evaluate('question.local()===1')
+ p.screenshot(path='screens/quiz.png')
+ p.evaluate("""async()=>{
+   const {results}=await import('./learn.js');
+   await results({kind:'lesson',ref:'c1s1',score:1,stars:3,earned:3,achievements:[],offline:false});
+ }""")
+ p.wait_for_timeout(500)
+ assert p.locator('.res-stars .on svg').count()==3
+ p.screenshot(path='screens/rewards.png')
  # Exercise each object and character without a live student account.
  p.set_viewport_size({'width':720,'height':960})
  p.emulate_media(reduced_motion='no-preference')

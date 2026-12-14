@@ -151,25 +151,31 @@ function object(name,size,cls) {
         p.ball(16+Math.round(Math.sin(a)*6),(name==='flower'?12:16)+Math.round(Math.cos(a)*6),5,coral,ink);
       }
       gem(16,name==='flower'?12:16,5,brass);glint(15,name==='flower'?10:14);break;
-    case 'star': case 'coin':
+    case 'coin':
+      p.ball(16,16,14,brass,ink);p.ball(16,16,11,[brass[3],brass[2],brass[2],brass[1]]);
+      p.ball(16,16,9,brass);
+      box(14,10,4,13,brass[3]);box(12,12,3,2,brass[3]);box(12,21,8,2,brass[3]);
+      glint(8,7);break;
+    case 'star':
       for(let y=0;y<28;y++){
         const w=[1,2,2,3,3,4,4,5,5,10,15,15,14,13,12,11,10,9,9,9,10,10,10,11,11,11,11,10][y];
         const notch=Math.max(0,(y-21)*2-1);
         for(let x=-w;x<w;x++){
           if(Math.abs(x)<notch)continue;
-          const border=Math.abs(x)>=w-2||y<2||y>=26||Math.abs(x)<notch+2&&y>20||y===10;
+          const border=Math.abs(x)>=w-2||y<2||y>=26||Math.abs(x)<notch+2&&y>20||((y===9||y===10)&&Math.abs(x)>4);
           p.set(16+x,2+y,border?ink:x>4||y>20?brass[2]:x<-3?brass[0]:brass[1]);
         }
       }
-      box(12,10,8,5,brass[1]);box(11,16,2,4,ink);box(19,16,2,4,ink);glint(13,9);break;
+      box(12,10,8,5,brass[1]);box(11,16,2,4,ink);box(19,16,2,4,ink);box(14,20,4,1,ink);glint(13,9);break;
     case 'play': case 'pause': case 'back': case 'replay':
       p.ball(16,16,15,name==='back'?steel:mint,ink);
       if (name==='pause') {
         for(const x of [9,18]) { box(x,8,6,16,ink);box(x+1,9,4,13,white); }
       } else if(name==='replay'){
         p.ball(16,16,9,[ink,ink,ink,ink]);p.ball(16,16,5,mint);
-        box(7,13,7,6,mint[1]);
-        for(let i=0;i<6;i++)box(5+i,10+i,12-2*i,1,ink);
+        box(6,14,7,6,mint[1]);
+        for(let i=0;i<6;i++)box(4+i,12+i,12-2*i,1,ink);
+        box(16,8,4,1,white);
       } else {
         for(let i=0;i<13;i++) {
           const x=name==='back'?22-i:11+i, h=9-Math.floor(i*.65);
@@ -282,8 +288,8 @@ function object(name,size,cls) {
       const wind=name==='windmill';
       panel(wind?10:13,11,wind?12:6,20,wind?R.wood:steel);
       if(wind)box(14,24,4,6,ink);else panel(6,25,20,6,steel);
-      for(let i=0;i<4;i++)for(let j=2;j<12;j++){
-        const w=Math.floor(j/4)+1;
+      for(let i=0;i<4;i++)for(let j=11;j>=2;j--){
+        const w=wind?3:j>9?2:3;
         const x=[16+j,16,16-j,16][i],y=[13,13+j,13,13-j][i];
         moving.rect(x-w,y-w,w*2,w*2,ink).rect(x-w+1,y-w+1,w*2-2,w*2-2,wind?brass[1]:steel[1]);
       }
@@ -330,7 +336,7 @@ function object(name,size,cls) {
         box(16-w,1+i,2*w,1,ink);if(i>1&&i<27)box(18-w,1+i,2*w-4,1,coral[2]);
         for(const x of [-1,1])box(15+x*(4+Math.floor(i/6)),i+2,2,1,coral[3]);
       }
-      break;
+      box(5,27,22,1,brass[1]);gem(16,5,4,brass);glint(15,4);break;
     case 'boy': case 'girl':
       p.ball(16,15,13,R.wood,ink);panel(5,9,22,20,['#ffe9ab','#f6b685','#c17554','#a44d42']);
       box(7,8,16,5,ink);box(7,11,4,4,ink);
@@ -344,8 +350,8 @@ function object(name,size,cls) {
         box(4+i,y,1,h,ink);if(i>0&&h>3)box(4+i,y+1,1,h-2,steel[2]);
         if(i>1&&h>5)box(4+i,y+h-3,1,2,steel[0]);
       }
-      for(let i=0;i<6;i++){box(11+i,10-i,7-i,1,ink);box(26-i,17+i,2*i+1,1,steel[3]);}
-      box(1,21,7,3,ink);box(2,21,5,1,steel[1]);box(7,16,2,2,ink);glint(15,12);break;
+      for(let i=0;i<6;i++){box(11+i,10-i,7-i,1,ink);box(26-i,17+i,2*i+1,1,steel[3]);box(26-i,18+i,Math.max(1,i-1),1,steel[2]);}
+      box(4,19,6,3,steel[2]);box(1,21,7,3,ink);box(2,21,5,1,steel[1]);box(7,16,2,2,ink);glint(15,12);break;
     case 'horse':
       for(const x of [9,13,21,25]){box(x,17,3,12,ink);box(x,20,2,6,R.wood[2]);}
       panel(7,12,22,11,R.wood);panel(5,5,10,14,R.wood);

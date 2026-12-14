@@ -13,7 +13,18 @@ export const TILES = {
 export const tilePix = name => { const p = new Pix(16, 16); TILES[name](p); return p; };
 
 // Path stones, lit from the top left; the boss node is a stone hive tower.
-const stone = ramp => p => { p.rect(3, 18, 15, 2, '#C9B98F'); p.rect(5, 20, 11, 1, '#D8CBA6'); p.ball(10, 9, 8, ramp, INK); };
+const stone = ramp => p => {
+  // Inset medallion, bronze studs and a stepped plinth.
+  p.rect(3,18,15,2,'#a96036').rect(5,20,11,1,'#c37a45');
+  p.rect(2,6,17,11,INK).rect(4,4,13,15,INK).rect(1,8,19,7,INK);
+  p.rect(3,7,15,9,ramp[3]).rect(5,14,11,4,ramp[3]);
+  for (const x of [4,7,13,16]) p.rect(x,14,1,3,ramp[2]);
+  p.ball(10,8,9,ramp,INK).ball(10,8,7,[ramp[2],ramp[3],ramp[3],INK]);
+  p.ball(10,9,6,[ramp[0],ramp[0],ramp[1],ramp[2]]);
+  for (const [x,y] of [[2,8],[17,8],[10,1],[10,16]]) {
+    p.rect(x,y,2,2,INK).set(x,y,ramp[0]).set(x+1,y+1,ramp[2]);
+  }
+};
 export const STONES = {
   open: stone(RAMPS.honey),
   done: stone(RAMPS.leaf),

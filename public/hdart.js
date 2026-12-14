@@ -1,5 +1,5 @@
 // Detailed 32×32 lesson art on the page. The sprites ship pre-drawn in hd-data.js (built from art/hd.mjs);
-// anything without a detailed version falls back to the shaded 24×24 icon.
+// Layered game objects share the same grid with the illustrated lesson sprites.
 import { HD_DATA } from './hd-data.js';
 import { toSVG } from './gba.js';
 import { px as detailed } from './objects.js';
