@@ -1,6 +1,6 @@
 // The grove is painted once at sprite resolution. Motion lives on individual DOM sprites.
 import { Bee } from './bee.js';
-import { el, toast } from './ui.js';
+import { el, modal } from './ui.js';
 import { px } from './pixel.js';
 import { sfx } from './fx.js';
 
@@ -103,10 +103,16 @@ function landscape(panorama) {
     box(x,y,1,3,'#618039');box(x+1,y+1,2,1,'#7e912d');box(x-1,y-1,3,2,rand(2)?'#fff6be':'#d95246');
   }
   if(panorama) for(const x of [7,32,150,172,48,130,17,158]) tree(x,201+rand(16),[maple,ash,fir][rand(3)]);
+  if(panorama==='edge') {
+    ctx.clearRect(0,0,180,200);
+    for(let i=0;i<17;i++) tree(i*12,196+rand(14),[fir,ash,maple][rand(3)]);
+    for(let i=0;i<13;i++) tree(i*16,214+rand(10),[ash,maple,fir][rand(3)]);
+  }
   return canvas;
 }
 
 export function installGrove() {
+  document.documentElement.style.setProperty('--grove-edge', 'url(' + landscape('edge').toDataURL() + ')');
   document.documentElement.style.setProperty('--woodland', 'url(' + landscape(false).toDataURL() + ')');
 }
 
@@ -118,6 +124,14 @@ export function garden() {
   const message = el('div','garden-tip','Tap the flowers');
   message.setAttribute('role','status');
   field.append(guide,message);
+  // Let a tap on the scenery guide Pip without capturing scroll gestures.
+  field.querySelector('canvas').onclick = event => {
+    const rect = field.getBoundingClientRect();
+    guide.style.left = Math.max(12,Math.min(88,(event.clientX-rect.left)*100/rect.width))+'%';
+    guide.style.top = Math.max(34,Math.min(84,(event.clientY-rect.top)*100/rect.height))+'%';
+    bee.mood('wow');
+    sfx('buzz');
+  };
   const buds = [];
   for (const [x,y] of [[23,72],[50,82],[77,72]]) {
     const bud = el('button','bud');
@@ -173,7 +187,7 @@ export function discovery(chapter) {
   button.onclick=()=>{
     button.classList.add('found');
     button.innerHTML=px('check',26);
-    toast(tip,5500);
+    modal({ title: chapter.n, html: '<p>'+tip+'</p>', bee:'pip', sound:'sparkle' }).then(()=>button.focus({preventScroll:true}));
   };
   return button;
 }

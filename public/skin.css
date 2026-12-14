@@ -390,3 +390,12 @@ button:focus-visible { outline:3px solid #2d516e; outline-offset:3px; }
   .grove-title .logo { font-size:43px; }
   .grove-title .tag { margin-top:9px; }
 }
+.guide-bee { height:48px; }
+.guide-bee svg { width:100%; height:100%; animation:petals 2.5s steps(5) infinite; }
+.fitting { text-align:center; }
+.try-on { display:grid; justify-items:center; gap:2px; font-size:.8rem; font-weight:900; color:#643143; }
+.try-on span { background:#ffe3a2; padding:1px 9px; box-shadow:2px 0 #bc7946,-2px 0 #bc7946; }
+.try-on:is(:hover,:focus,:active) svg { animation:petals 1s steps(5) infinite; }
+.home .unit .field-note svg { width:28px; height:28px; }
+:is(.auth,.onb,.assign,.hub,.report) .topbar { border-bottom:3px solid #a45938; background:#ffe3a2; }
+.auth::after { content:''; display:block; flex:0 0 110px; margin:auto -1rem calc(-1rem - var(--sab)); background:var(--grove-edge) center bottom / 100% auto no-repeat; image-rendering:pixelated; pointer-events:none; }

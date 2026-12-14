@@ -329,7 +329,25 @@ route('/store', async () => {
       const c = el('div', 'shop-card' + (owned ? ' owned' : ''), `${px(art, 48)}<b>${esc(it.name)}</b><small>${esc(it.description || '')}</small>`);
       const btn = el('button', 'btn small ' + (owned ? (equipped ? '' : 'leaf') : 'honey'), owned ? (equipped ? 'Wearing' : 'Wear') : px('honey', 16) + it.price);
       if (owned && equipped) btn.disabled = true;
-      if (kind === 'costume' && !owned) c.onpointerenter = () => paintPreview({ ...(S.student?.equipped || {}), [it.slot]: it.id });
+      if (kind === 'costume') {
+        const outfit = { ...(S.student?.equipped || {}), [it.slot]: it.id };
+        const tryOn = el('button', 'try-on');
+        tryOn.setAttribute('aria-label', 'Try on ' + it.name);
+        tryOn.append(c.firstElementChild, el('span', '', 'Try on'));
+        c.prepend(tryOn);
+        tryOn.onpointerenter = e => { if (e.pointerType === 'mouse') paintPreview(outfit); };
+        tryOn.onpointerleave = () => paintPreview();
+        tryOn.onclick = () => {
+          const panel = el('div', 'fitting', '<h2>' + esc(it.name) + '</h2>');
+          const model = el('div', 'store-preview');
+          avatar(model, S.student?.bee || 'pip', outfit);
+          const close = el('button', 'btn honey wide', 'Back to store');
+          panel.append(model, close);
+          const dialog = sheet(panel, { onClose: () => tryOn.focus({ preventScroll: true }) });
+          close.onclick = dialog.close;
+          close.focus();
+        };
+      }
       btn.onclick = async () => {
         if (owned) { try { await Cl.rpc('equip_item', { p_slot: it.slot, p_item: it.id }); S.student.equipped = { ...(S.student.equipped || {}), [it.slot]: it.id }; sfx('select'); render(); } catch (e) { toast(e.message); } return; }
         if ((S.student?.pots ?? 0) < it.price) { sfx('bad'); return toast(`You need ${it.price - (S.student?.pots ?? 0)} more Pots. Earn them in lessons, Recall and Bee Dash.`); }
